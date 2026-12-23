@@ -1,0 +1,3 @@
+[functions.api]
+# ログインは写真箱の合言葉で確かめるので、Supabase の JWT は使わない
+verify_jwt = false
