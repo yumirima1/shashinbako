@@ -16,6 +16,18 @@ const MOODS = {
     hiru: { sky: ['#2a70b4', '#68acd8', '#cfe6ea'], exp: 1.14 },
     orbs: { asa: ['#fff0bd', .024, 1.5] },
   },
+  setsubun: { asa: { sky: ['#6b4a52', '#cf7f5c', '#ffc07a'], sun: ['#ffa868', 4.2, [.85, .4, .55]], amb: ['#b09aa0', '#7a5f58', 1.5], lamp: .6, fog: '#d09a78', exp: 1.12 }, hiru: { sky: ['#6b4a52', '#cf7f5c', '#ffc07a'], sun: ['#ffa868', 4.2, [.85, .4, .55]], amb: ['#b09aa0', '#7a5f58', 1.5], lamp: .6, fog: '#d09a78', exp: 1.12 }, yugata: { sky: ['#4a3444', '#b85a48', '#ff9a58'], sun: ['#ff9152', 4.4, [.85, .3, .55]], fog: '#b87458' }, yoru: { sky: ['#0a1420', '#2a2830', '#6a3a30'] } },
+  valentine: {
+    asa: { sky: ['#c88f9c', '#f0b4b4', '#fddcc8'], sun: ['#ffd0bc', 3.4, [-.75, .5, .62]], amb: ['#ecc4cc', '#94706c', 1.3], fog: '#f0c8c0', lamp: .45 }, hiru: { sky: ['#c4909e', '#eeb0b4', '#fbdcd0'], sun: ['#ffe2d4', 3.6, [-.42, .95, .62]], amb: ['#f0ccd2', '#9c7a74', 1.35], fog: '#efc8c4', lamp: .4 },
+    yugata: { sky: ['#9a5a6c', '#e8868a', '#ffc0a0'], sun: ['#ffa890', 4.2, [.85, .34, .55]], amb: ['#cc98a4', '#7a5a5c', 1.5], fog: '#dc9c98' }, yoru: { sky: ['#141820', '#3d2c35', '#8c5a60'], amb: ['#a06c78', '#33262a', 1.3], fog: '#43303a' },
+  },
+  hina: { asa: { sky: ['#8fb4cc', '#e2ccd0', '#fbe2d4'], lamp: .5 }, hiru: { sky: ['#6fa9cf', '#b5cfdb', '#f5dcda'], lamp: .4, exp: 1.08 } },
+  kodomo: { asa: { sky: ['#3f88c6', '#86c0e0', '#e6eee0'] }, hiru: { sky: ['#1f70bf', '#58a8de', '#cde8f0'], exp: 1.16 } },
+  dontaku: { asa: { sky: ['#4a8fc6', '#92c4de', '#f0e8d2'], lamp: .35 }, hiru: { sky: ['#2c7ac0', '#66aede', '#d4e9ec'], lamp: .3, exp: 1.14 } },
+  yamakasa: { asa: { sky: ['#4a84ac', '#e0a878', '#ffd694'], sun: ['#ffc888', 3.8, [-.75, .42, .62]], lamp: .45, fog: '#e2c49c' }, hiru: { sky: ['#2468ac', '#5fa4d2', '#cfe2e0'], lamp: .2 } },
+  hanabi: { yoru: { sky: ['#050d18', '#0a1f30', '#1c3a48'], amb: ['#5a86a6', '#33302e', 1.35] } },
+  hojoya: { yoru: { sky: ['#08121c', '#152a36', '#33463f'], amb: ['#6c8c98', '#3a322a', 1.35], exp: 1.35 } },
+  tsukimi: { yoru: { sky: ['#0a1826', '#16344a', '#3d5a5e'], sun: ['#d8e0c0', 1.7, [.45, .8, .5]], amb: ['#6c93a8', '#33302e', 1.4], exp: 1.35 }, orbs: { yugata: ['#ffe2a0', .036, 1], yoru: ['#ffedb8', .04, 1.15] } },
   omisoka: { yugata: { sky: ['#1d3245', '#5c6670', '#c79a78'], lamp: .85 }, yoru: { sky: ['#05101b', '#0c2233', '#1f3a4a'], amb: ['#5a86a6', '#2a2a30', 1.4], exp: 1.35 }, any: 1 },
   tanabata: { yoru: { sky: ['#04101f', '#0a2740', '#1f4a5c'], amb: ['#527fa3', '#2a2a30', 1.3] }, yugata: { star: .5 }, river: { yoru: 1, yugata: .35 } },
 };

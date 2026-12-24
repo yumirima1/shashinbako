@@ -148,7 +148,7 @@ function dress() {
 if (CONFIG.preview) {
   const box = $('try'), draw = () => { const m = { ...moment.now(), ...pickNow }; box.querySelector('div').innerHTML = [['time', '時間'], ['sky', '天気'], ['season', '季節'], ['event', '行事']].map(([k, n]) => `<fieldset><legend>${n}</legend>${Object.entries(moment.NAMES[k]).map(([v, t]) => `<button data-k="${k}" data-v="${v}" aria-pressed="${m[k] === v}">${t}</button>`).join('')}</fieldset>`).join(''); };
   $('now').onclick = () => { draw(); box.hidden = !box.hidden; $('now').setAttribute('aria-expanded', !box.hidden); };
-  box.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.k) { pickNow = { ...moment.now(), ...pickNow, [b.dataset.k]: b.dataset.v }; if (b.dataset.k === 'event' && b.dataset.v) pickNow.sky = moment.EVENT_SKY[b.dataset.v]; dress(); draw(); } else if (b.dataset.reset !== undefined) { pickNow = null; dress(); draw(); } else { box.hidden = true; $('now').setAttribute('aria-expanded', 'false'); } };
+  box.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.k) { pickNow = { ...moment.now(), ...pickNow, [b.dataset.k]: b.dataset.v }; if (b.dataset.k === 'event' && b.dataset.v) Object.assign(pickNow, moment.EVENT_LOOK[b.dataset.v]); dress(); draw(); } else if (b.dataset.reset !== undefined) { pickNow = null; dress(); draw(); } else { box.hidden = true; $('now').setAttribute('aria-expanded', 'false'); } };
 } else { $('now').disabled = true; $('try').hidden = true; }
 
 /* ---- 動かす。見えている時だけ、止まっている時は1秒30コマ ---- */

@@ -284,11 +284,11 @@ export class Town {
   season(name, sky) {
     // 雪の日は、厚みのある雪を載せる
     const snow = sky === 'yuki'; if (snow && !this.snow) this.root.add(this.snow = snowfall(this, PLACES)); if (this.snow) this.snow.visible = snow; this.dieShadow.position.y = snow ? .75 : .665;
-    reseed(13); const C = { haru: ['#f0bcc6', '#f7d3d8', '#e59fb0', '#fae6e6'], natsu: ['#3f6b45', '#567f4c', '#2f5a41', '#6f9455'], aki: ['#d08a2c', '#b9552c', '#dcab45', '#8d3d28'], fuyu: ['#6d6a58'] }[name], m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), c = new T.Color(); let n = 0;
-    const per = { haru: 17, natsu: 19, aki: 14, fuyu: 0 }[name], put = (x, y, z, s, col) => { if (n >= 5200) return; m.compose(new T.Vector3(x, y, z), q.setFromEuler(e.set(rnd() * 6, rnd() * 6, rnd() * 6)), new T.Vector3(s, s * (.6 + rnd() * .3), s)); this.leaves.setMatrixAt(n, m); this.leaves.setColorAt(n++, c.set(col).offsetHSL(0, 0, (rnd() - .5) * .07)); };
+    reseed(13); const C = { haru: ['#f0bcc6', '#f7d3d8', '#e59fb0', '#fae6e6'], natsu: ['#3f6b45', '#567f4c', '#2f5a41', '#6f9455'], aki: ['#d08a2c', '#b9552c', '#dcab45', '#8d3d28'], fuyu: ['#6d6a58'], momo: ['#ee8fa8', '#f6b3c2', '#e2708f', '#fad5dc'] }[name], m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), c = new T.Color(); let n = 0;
+    const per = { haru: 17, natsu: 19, aki: 14, fuyu: 0, momo: 12 }[name], put = (x, y, z, s, col) => { if (n >= 5200) return; m.compose(new T.Vector3(x, y, z), q.setFromEuler(e.set(rnd() * 6, rnd() * 6, rnd() * 6)), new T.Vector3(s, s * (.6 + rnd() * .3), s)); this.leaves.setMatrixAt(n, m); this.leaves.setColorAt(n++, c.set(col).offsetHSL(0, 0, (rnd() - .5) * .07)); };
     for (const t of this.tips) for (let i = 0; i < per; i++) put(t.x + (rnd() - .5) * .95, t.y + (rnd() - .45) * .7, t.z + (rnd() - .5) * .95, .05 + rnd() * .075, C[rnd() * C.length | 0]);
     if (snow && !per) for (const t of this.tips) for (let i = 0; i < 2; i++) put(t.x + (rnd() - .5) * .16, t.y + .02 + rnd() * .04, t.z + (rnd() - .5) * .16, .05 + rnd() * .05, '#eef2fb'); // 枝先の雪
-    const F = { haru: ['#e8c23f', '#e07a8c', '#f4efe4'], natsu: ['#d8582f', '#e8b03c', '#f4efe4'], aki: ['#8d4a86', '#c9702e', '#e2c8d8'], fuyu: ['#b0304a', '#f0e8dc', '#d86a86'] }[name];
+    const F = { haru: ['#e8c23f', '#e07a8c', '#f4efe4'], natsu: ['#d8582f', '#e8b03c', '#f4efe4'], aki: ['#8d4a86', '#c9702e', '#e2c8d8'], fuyu: ['#b0304a', '#f0e8dc', '#d86a86'], momo: ['#e8c23f', '#e07a8c', '#f4efe4'] }[name];
     for (const [x, y, z, s] of this.pots) { for (let i = 0; i < 16; i++) { const a = rnd() * 6.28, r = rnd() * .17 * s; put(x + Math.cos(a) * r, y + rnd() * .17 * s, z + Math.sin(a) * r, .06 * s, i % 3 ? '#4a6846' : '#3c583f'); } for (let i = 0; i < 9; i++) { const a = rnd() * 6.28, r = rnd() * .18 * s; put(x + Math.cos(a) * r, y + (.13 + rnd() * .1) * s, z + Math.sin(a) * r, .04 * s, F[rnd() * 3 | 0]); } }
     for (let i = 0; i < 120; i++) put(5 + (i % 60) * .09, 1.05 + rnd() * .16, -1.55 + rnd() * .1, .09, name === 'aki' ? '#7a6a3c' : name === 'fuyu' ? '#4c5a48' : '#4a6f48'); // 塀の上の生け垣
     this.leaves.count = n; this.leaves.instanceMatrix.needsUpdate = true; this.leaves.instanceColor.needsUpdate = true;
@@ -330,7 +330,7 @@ export class Town {
     }
     if (name === 'halloween') for (const [x, y, z] of [[-15.6, .3, -.6], [-5.6, .66, 1.3], [6.2, .1, 1.5]]) { k.ball('smooth', .17, x, y + .14, z, '#d0641e', [1, .85, 1]); k.cyl('wood', .015, .03, .1, x, y + .27, z, '#4d5a35', 6); for (const e of [-1, 1]) k.geo('bulb', new T.CircleGeometry(.036, 3, Math.PI / 2), x + e * .06, y + .17, z + .168, '#ffc04a'); this.glow(x, y + .15, z + .25, .8, '#ffb84a', g, .6); }
     if (name === 'shogatsu') for (let i = 0; i < 22; i++) k.box('smooth', .24, .5, .02, -1.02 + i * .24, 3.26, .83, i % 2 ? '#f4efe2' : '#b52e28', { b: 0 }); // 紅白幕
-    const more = festival(name, k, g, this, string); g.add(k.build(true)); this.live2 = [...lively(name), ...more]; for (const o of this.live2) { o.traverse(m => { if (m.isMesh) { m.userData.deco = !Object.values(MATS).includes(m.material); m.castShadow = false; } }); g.add(o); o.userData.light?.(this.lampV ?? .5); }
+    const more = festival(name, k, g, this, string); g.add(k.build(true)); this.live2 = [...lively(name), ...more]; for (const o of this.live2) { o.traverse(m => { if (m.isMesh || m.isPoints) { m.userData.deco = !Object.values(MATS).includes(m.material); m.castShadow = false; } }); g.add(o); o.userData.light?.(this.lampV ?? .5); }
   }
 
   setLive({ pins = [], shared = 0, days = [] }) {
@@ -340,6 +340,7 @@ export class Town {
   retype() { for (const s of this.signs) s.material.map.userData.redraw(); this.postTex.userData.redraw(); }
   // 灯りの強さ：0 昼 〜 1 夜
   lamps(v) { this.lampV = v; for (const o of this.live2 || []) o.userData.light?.(v); U.lit.value = .3 + v * 1.15; for (const s of this.lampSprites) s.material.color.copy(s.userData.tint).multiplyScalar(Math.min(1, v * .75 * s.userData.power)); this.beamMat.uniforms.p.value = .05 + v * .5; for (const s of this.signs) s.material.emissiveIntensity = v * s.userData.glow; this.pinMesh.material.emissiveIntensity = .06 + v * .32; }
+  view(cam, t) { for (const o of this.live2 || []) o.userData.view?.(cam, t); }
   tick(t, now) {
     for (const o of this.live2 || []) o.userData.tick(t);
     this.lens.rotation.y = t * .42; this.boat.position.y = -.92 + Math.sin(t * .8) * .035; this.boat.rotation.z = Math.sin(t * .63) * .03; this.keySign.rotation.x = Math.sin(t * .9) * .05; MATS.sea.normalMap.offset.set(t * .006, t * .01);

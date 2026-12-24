@@ -99,7 +99,7 @@ export class Look {
     this.cu.px.value.set(1 / W, 1 / H); this.cu.asp.value = W / H; this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
   }
   set({ time, sky, season, event }) {
-    const { a, orb, river = 0, dim } = mood(event, time, sky, TIMES[time]), [sunK, cloud, wet, shade] = dim && sky === 'kumori' ? [.8, .45, 0, .6] : SKIES[sky], changedSeason = this.now?.season !== season || this.now?.sky !== sky, changedEvent = this.now?.event !== event; this.now = { time, sky, season, event };
+    const { a, orb, river = 0, dim } = mood(event, time, sky, TIMES[time]), [sunK, cloud, wet, shade] = dim && sky === 'kumori' ? [.8, .45, 0, .6] : SKIES[sky], changedSeason = this.now?.season !== season || this.now?.sky !== sky || (this.now?.event === 'hina') !== (event === 'hina'), changedEvent = this.now?.event !== event; this.now = { time, sky, season, event };
     const grey = (c, k) => { const q = new T.Color(c), l = q.r * .3 + q.g * .5 + q.b * .2; return q.lerp(new T.Color(l, l, l * 1.06), k); };
     this.skyU.a.value.set(a.sky[0]); this.skyU.b.value.set(a.sky[1]); this.skyU.c.value.set(a.sky[2]); this.skyU.cl.value = cloud; this.skyU.st.value = a.star; this.skyU.river.value = river; this.skyU.orb.value.set(0, 0, orb?.[1] || 0, orb?.[2] || 0); this.skyU.orbC.value.set(orb?.[0] || '#000'); if (cloud > .5) for (const k of 'abc') this.skyU[k].value.copy(grey(this.skyU[k].value, .55).multiplyScalar(.9));
     this.sun.color.copy(grey(a.sun[0], cloud * .6)); this.sun.intensity = a.sun[1] * sunK; const d = new T.Vector3(...a.sun[2]).normalize(); this.sun.target.position.set(1, 1, 0); this.sun.position.copy(this.sun.target.position).addScaledVector(d, 40); this.sun.shadow.intensity = shade < 1 ? .35 + shade * .5 : 1;
@@ -111,7 +111,7 @@ export class Look {
     this.envFloor.color.set(time === 'yoru' ? '#1a1820' : '#6d655c'); this.env?.dispose(); this.env = this.pm.fromScene(this.envScene, .03, .1, 120); this.scene.environment = this.env.texture; this.scene.environmentIntensity = time === 'yoru' ? .5 : .55;
     this.kind = sky === 'ame' ? 0 : sky === 'yuki' ? 1 : season === 'haru' || season === 'aki' ? 2 : -1; this.fall.visible = this.kind >= 0; this.fallU.k.value = this.kind;
     const F = { 0: ['#cfd8e2', '#b9c6d4'], 1: ['#ffffff', '#e6ecf6'], 2: season === 'haru' ? ['#f3bcc8', '#fbe3e6'] : ['#c9742e', '#d9a23c'] }[this.kind]; if (F) { this.fallU.c1.value.set(F[0]).multiplyScalar(time === 'yoru' ? .4 : .95); this.fallU.c2.value.set(F[1]).multiplyScalar(time === 'yoru' ? .4 : .95); }
-    if (changedEvent) { this.town.event(event); this.town.lamps(this.lamp); } if (changedSeason) this.town.season(season, sky);
+    if (changedEvent) { this.town.event(event); this.town.lamps(this.lamp); } if (changedSeason) this.town.season(event === 'hina' ? 'momo' : season, sky);
     this.scene.traverse(o => { if (o.isMesh) o.matrixAutoUpdate && o.updateMatrix(); }); this.r.shadowMap.needsUpdate = true;
   }
   // 描くための準備（シェーダー）を、まとめて並行に済ませる。待つ間も画面は固まらない
@@ -133,7 +133,7 @@ export class Look {
     U.time.value = t; this.skyU.t.value = t;
     this.fallU.t.value = t; this.fallU.o.value.x = this.cam.position.x; this.town.tick(t, new Date()); this.cam.updateMatrixWorld();
     { // 月と太陽は、どの建物を見ていても画面の右上の空に置く。空の丸い天井のどこに当たるかを求める
-      const C = this.cam.position, f = new T.Vector3(.5, .8, .5).unproject(this.cam).sub(C).normalize(), b = C.dot(f), P = f.multiplyScalar(-b + Math.sqrt(b * b - C.lengthSq() + 1e4)).add(C).multiplyScalar(.01), o = this.skyU.orb.value; o.x = Math.atan2(P.x, -P.z); o.y = P.y; }
+      const C = this.cam.position, f = new T.Vector3(.5, .8, .5).unproject(this.cam).sub(C).normalize(), b = C.dot(f), P = f.multiplyScalar(-b + Math.sqrt(b * b - C.lengthSq() + 1e4)).add(C).multiplyScalar(.01), o = this.skyU.orb.value; o.x = Math.atan2(P.x, -P.z); o.y = P.y; } this.town.view(this.cam, t);
     this.scene.fog.near = focus + 1; this.scene.fog.far = focus + this.haze;
     if (U.reflOn.value) this.mirror();
     r.setRenderTarget(this.rtS); r.render(this.scene, this.cam);
