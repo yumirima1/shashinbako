@@ -25,5 +25,8 @@ export async function weather() {
   try { const r = await fetch(CONFIG.weather, { signal: AbortSignal.timeout(6000), referrerPolicy: 'no-referrer', credentials: 'omit' }), c = (await r.json()).current?.weather_code; if (r.ok && Number.isInteger(c)) sky = kind(c); } catch { /* つながらない日は、そのまま */ }
   return sky;
 }
-// 冬（12月から2月）の雨は、街では雪にする
-export const now = () => { const season = seasonOf(); return { season, time: timeOf(), sky: season === 'fuyu' && sky === 'ame' ? 'yuki' : sky, event: eventOf() }; };
+// 行事に合う天気。行事の当日は、本当の天気の代わりにこれを出す
+export const EVENT_SKY = { xmas: 'yuki', halloween: 'kumori', shogatsu: 'hare', tanabata: 'hare' };
+const DAYS = { xmas: ['12-24', '12-25'], halloween: ['10-25', '10-31'], shogatsu: ['01-01', '01-03'], tanabata: ['07-07', '07-07'] };
+const skyOf = (ymd, season, event) => { const d = ymd.slice(5), r = DAYS[event]; return r && d >= r[0] && d <= r[1] ? EVENT_SKY[event] : season === 'fuyu' && sky === 'ame' ? 'yuki' : sky; }; // 冬（12月から2月）の雨は、街では雪にする
+export const now = (ymd = today()) => { const season = seasonOf(ymd), event = eventOf(ymd); return { season, time: timeOf(), sky: skyOf(ymd, season, event), event }; };
