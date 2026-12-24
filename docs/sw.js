@@ -1,5 +1,5 @@
 // tools/sw.mjs が作る。手で直さない
-const VERSION = 'de62df901cf8', MAPS = 'map-b99fa1ac4a45', FILES = {
+const VERSION = '72391491b86f', MAPS = 'map-b99fa1ac4a45', FILES = {
  "css/style.css": "b0c2e5c9880b3a4af7108f1344410c6e58e548ee4501f0a0f8ef03f0e326e5b5",
  "img/care.jpg": "b68f2dd5acee2d888ee61b2a254b6ad03fe37c53abe50bd6c99fc62a69311d99",
  "img/contest.jpg": "d8244f859f0160fa930ed5f8acc9bc35f358dd8e3051f770e6d216e5a5730b0f",
@@ -10,7 +10,7 @@ const VERSION = 'de62df901cf8', MAPS = 'map-b99fa1ac4a45', FILES = {
  "img/office.jpg": "2e9b121b25b54ac97f1503c9774b88f6f18f93878f41ed22909437f3c238f9d8",
  "img/share.jpg": "3fc8367393dd39312bc5357cac1feb1c9ab465dabc71c493ff8a0ac993220b8d",
  "img/spot.jpg": "fe53258c197b25a1d72b0395660d473a1aec8e7e80e5b156c97c62ec141c8844",
- "index.html": "7da1527af2b370e8a0d2d80faf245c17bfd56e61a18cf2b9fabbc3a38ddfcdf5",
+ "index.html": "4d3a0b688d4b1f0f3ef7959c52e1c1d7e478ab121836a684c24449fdec1862ed",
  "js/backup.js": "b6d8fb48eacedbf757caf6846b3da4eae15931d85850d0970a181093c4a37353",
  "js/calendar.js": "cd5c754298276d36697f1fb795121c7c1eaf157353aa306d3d32c9174594c8e4",
  "js/config.js": "6736a75408a1cc978e1430435f10eb3c6ca339db0c949ca3520e41ef7fba6a4c",
