@@ -2,6 +2,8 @@ import * as T from '../vendor/three.module.min.js';
 import { Kit, MATS, U } from './kit.js';
 import { rnd, reseed, halo } from './tex.js';
 import { snowfall } from './snow.js';
+import { lively } from './mood.js';
+import { festival } from './fest.js';
 
 // 街の並び。x は左右、z は手前と奥。建物の正面は z = 0
 export const PLACES = {
@@ -297,7 +299,7 @@ export class Town {
 
   // 行事の飾り。建物と足もとだけに付ける
   event(name) {
-    if (this.deco) { this.root.remove(this.deco); this.deco.traverse(o => { o.geometry?.dispose(); if (o.isSprite) this.lampSprites.splice(this.lampSprites.indexOf(o), 1); if (o.userData.deco) { o.material.map?.dispose(); o.material.dispose(); } }); this.deco = null; }
+    if (this.deco) { this.root.remove(this.deco); this.deco.traverse(o => { o.geometry?.dispose(); if (o.isSprite) this.lampSprites.splice(this.lampSprites.indexOf(o), 1); if (o.userData.deco) { o.material.map?.dispose(); o.material.dispose(); } }); this.deco = null; } this.live2 = [];
     if (!name) return; const k = new Kit(), g = this.deco = new T.Group(), LX = [-9.2, 1.5, 12.8]; reseed(61); this.root.add(g);
     const string = (a, b, sag, colors, step = .3, r = .036) => { const n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / step); k.wire(a, b, sag, .009, '#22301f'); for (let i = 1; i < n; i++) { const t = i / n, y = a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t); k.ball('bulb', r, a[0] + (b[0] - a[0]) * t, y - .05, a[2] + (b[2] - a[2]) * t, colors[i % colors.length], [1, 1.3, 1]); } };
     if (name === 'xmas') {
@@ -318,15 +320,17 @@ export class Town {
       const C = ['#ff8a2a', '#ffb347', '#a56ad0']; string([-11.6, 5.2, .22], [-6.8, 5.2, .22], .28, C); string([-1.2, 5.75, .3], [4.2, 5.75, .3], .35, C); string([10.9, 5.15, .2], [14.7, 5.15, .2], .26, C);
       for (const [x, z, s] of [[-7, .8, 1], [-6.6, 1.1, .7], [-3.6, 1.9, .8], [.3, .9, 1], [2.8, .95, .8], [6.4, 1.3, .9], [9, 1.35, 1.1], [11.7, 1, 1], [14, 1.1, .8]]) { for (let i = 0; i < 8; i++) { const a = i * .785; k.geo('smooth', new T.SphereGeometry(.2 * s, 12, 8).scale(.62, .82, .62), x + Math.cos(a) * .1 * s, .1 + .16 * s, z + Math.sin(a) * .1 * s, i % 2 ? '#d0641e' : '#db7526'); } k.cyl('wood', .02 * s, .035 * s, .12 * s, x, .1 + .3 * s, z, '#4d5a35', 6, [.2, 0, .2]);
         for (const e of [-1, 1]) k.geo('bulb', new T.CircleGeometry(.04 * s, 3, Math.PI / 2), x + e * .07 * s, .1 + .2 * s, z + .225 * s, '#ffc04a'); k.box('bulb', .16 * s, .03 * s, .01, x, .1 + .1 * s, z + .22 * s, '#ffc04a', { b: 0 }); this.glow(x, .3 * s, z + .3 * s, .9 * s, '#ffb84a', g, .6); }
-    } else if (name === 'shogatsu') {
+    } else if (name === 'shogatsu' || name === 'omisoka') {
       for (const [x, z, w] of [[-7.71, .75, .72], [1.5, 1, 1.05], [12.8, 1, .95]]) for (const s of [-1, 1]) k.in(x + s * w, .1, z, 0, q => { q.cyl('wood', .19, .19, .34, 0, 0, 0, '#c9a86a', 16); for (const y of [.08, .24]) q.geo('smooth', new T.TorusGeometry(.193, .018, 6, 20).rotateX(1.571), 0, y, 0, '#8a6a3c'); [[-.075, .72, .04], [.075, .6, .04], [0, .86, -.05]].forEach(([a, h, b]) => q.geo('smooth', new T.CylinderGeometry(.055, .055, h, 12).translate(0, 0, 0), a, .3 + h / 2, b, '#7f9a52').cyl('smooth', .054, .054, .012, a, .3 + h, b + .004, '#e6ddb0', 12, [.6, 0, 0])); for (let i = 0; i < 12; i++) { const a = i * .55; q.geo('smooth', new T.ConeGeometry(.05, .3, 5), Math.cos(a) * .15, .42, Math.sin(a) * .15, '#2f5537', [Math.sin(a) * .5, 0, -Math.cos(a) * .5]); } q.ball('smooth', .03, .1, .46, .16, '#b0302a'); q.ball('smooth', .03, -.06, .42, .19, '#b0302a'); });
       for (const [x, y, z] of [[-7.71, 1.98, .12], [1.5, 1.5, .5], [12.8, 2.36, .3]]) { k.geo('smooth', new T.TorusGeometry(.13, .035, 8, 20), x, y, z, '#d8bd7c'); for (const s of [-1, 0, 1]) k.box('smooth', .05, .2, .012, x + s * .08, y - .32, z + .01, '#f4efe2', { b: 0, r: [0, 0, s * .15] }); k.ball('smooth', .055, x, y - .06, z + .05, '#e08a2c'); }
-      for (const x of LX) { for (let i = 0; i < 3; i++) { const y = x === 1.5 ? 2.55 : x < 0 ? 2.05 : 2.5, X = x + (i - 1) * 1.3; if (Math.abs(X - 12.8) < .5 || x === 1.5) continue; k.geo('bulb', new T.SphereGeometry(.13, 14, 10).scale(1, 1.25, 1), X, y - .1, x < 0 ? 1.1 : .35, '#c7402c'); k.cyl('smooth', .06, .06, .03, X, y + .05, x < 0 ? 1.1 : .35, '#1f1c1e', 10); } }
+      if (name === 'shogatsu') for (const x of LX) { for (let i = 0; i < 3; i++) { const y = x === 1.5 ? 2.55 : x < 0 ? 2.05 : 2.5, X = x + (i - 1) * 1.3; if (Math.abs(X - 12.8) < .5 || x === 1.5) continue; k.geo('bulb', new T.SphereGeometry(.13, 14, 10).scale(1, 1.25, 1), X, y - .1, x < 0 ? 1.1 : .35, '#c7402c'); k.cyl('smooth', .06, .06, .03, X, y + .05, x < 0 ? 1.1 : .35, '#1f1c1e', 10); } }
     } else if (name === 'tanabata') {
       const P = ['#c8483a', '#e0b04a', '#4f86a0', '#f2ead8', '#7a5a96', '#5a8f62'];
       for (const [x, z] of [[-6.95, .95], [-1.95, 1.75], [4.3, .9], [9.35, .9], [14.4, .6]]) for (let j = 0; j < 3; j++) { const lean = (j - 1) * .5, h = 3.1 + rnd() * .7, pts = [[x + j * .06, .1, z], [x + lean * .3, h * .5, z + .1], [x + lean, h * .9, z + .35], [x + lean * 1.7, h * .92, z + .6]]; k.tube('smooth', pts, .022, '#7f9a52', 14, 5); const cv = new T.CatmullRomCurve3(pts.map(p => new T.Vector3(...p))); for (let i = 0; i < 26; i++) { const p = cv.getPoint(.35 + rnd() * .65), a = rnd() * 6.28; k.geo('smooth', new T.ConeGeometry(.028, .34, 3), p.x + Math.cos(a) * .14, p.y - .04, p.z + Math.sin(a) * .14, i % 2 ? '#5f8a4a' : '#7ea35c', [Math.PI / 2 + .5, a, 0]); if (i % 3 === 0) { k.box('smooth', .09, .3, .006, p.x + Math.cos(a) * .12, p.y - .42, p.z + Math.sin(a) * .12, P[(i / 3 + j * 2) % 6 | 0], { b: 0, r: [0, a, .06] }); k.cyl('smooth', .003, .003, .1, p.x + Math.cos(a) * .12, p.y - .12, p.z + Math.sin(a) * .12, '#eee', 3); } } }
     }
-    g.add(k.build(true));
+    if (name === 'halloween') for (const [x, y, z] of [[-15.6, .3, -.6], [-5.6, .66, 1.3], [6.2, .1, 1.5]]) { k.ball('smooth', .17, x, y + .14, z, '#d0641e', [1, .85, 1]); k.cyl('wood', .015, .03, .1, x, y + .27, z, '#4d5a35', 6); for (const e of [-1, 1]) k.geo('bulb', new T.CircleGeometry(.036, 3, Math.PI / 2), x + e * .06, y + .17, z + .168, '#ffc04a'); this.glow(x, y + .15, z + .25, .8, '#ffb84a', g, .6); }
+    if (name === 'shogatsu') for (let i = 0; i < 22; i++) k.box('smooth', .24, .5, .02, -1.02 + i * .24, 3.26, .83, i % 2 ? '#f4efe2' : '#b52e28', { b: 0 }); // 紅白幕
+    const more = festival(name, k, g, this, string); g.add(k.build(true)); this.live2 = [...lively(name), ...more]; for (const o of this.live2) { o.traverse(m => { if (m.isMesh) { m.userData.deco = !Object.values(MATS).includes(m.material); m.castShadow = false; } }); g.add(o); o.userData.light?.(this.lampV ?? .5); }
   }
 
   setLive({ pins = [], shared = 0, days = [] }) {
@@ -335,8 +339,9 @@ export class Town {
   }
   retype() { for (const s of this.signs) s.material.map.userData.redraw(); this.postTex.userData.redraw(); }
   // 灯りの強さ：0 昼 〜 1 夜
-  lamps(v) { U.lit.value = .3 + v * 1.15; for (const s of this.lampSprites) s.material.color.copy(s.userData.tint).multiplyScalar(Math.min(1, v * .75 * s.userData.power)); this.beamMat.uniforms.p.value = .05 + v * .5; for (const s of this.signs) s.material.emissiveIntensity = v * s.userData.glow; this.pinMesh.material.emissiveIntensity = .06 + v * .32; }
+  lamps(v) { this.lampV = v; for (const o of this.live2 || []) o.userData.light?.(v); U.lit.value = .3 + v * 1.15; for (const s of this.lampSprites) s.material.color.copy(s.userData.tint).multiplyScalar(Math.min(1, v * .75 * s.userData.power)); this.beamMat.uniforms.p.value = .05 + v * .5; for (const s of this.signs) s.material.emissiveIntensity = v * s.userData.glow; this.pinMesh.material.emissiveIntensity = .06 + v * .32; }
   tick(t, now) {
+    for (const o of this.live2 || []) o.userData.tick(t);
     this.lens.rotation.y = t * .42; this.boat.position.y = -.92 + Math.sin(t * .8) * .035; this.boat.rotation.z = Math.sin(t * .63) * .03; this.keySign.rotation.x = Math.sin(t * .9) * .05; MATS.sea.normalMap.offset.set(t * .006, t * .01);
     const h = now.getHours() % 12 + now.getMinutes() / 60; this.hands[0].rotation.z = -h * Math.PI / 6; this.hands[1].rotation.z = -now.getMinutes() * Math.PI / 30;
   }

@@ -1,6 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { Town, PLACES, LAMPS } from './town.js';
 import { MATS, U, makeMaterials } from './kit.js';
+import { mood } from './mood.js';
 
 // 光、空、天気、レンズ。街の形は town.js、色と明るさはここに集める。
 const TIMES = { // 空の上・中・地平、日の光の色・強さ・向き、まわりの明るさ（上・下）、灯り、かすみ、露出
@@ -33,14 +34,17 @@ export class Look {
     this.flash = 0; this.t = 0;
   }
   makeSky() {
-    this.skyU = { a: { value: new T.Color() }, b: { value: new T.Color() }, c: { value: new T.Color() }, cl: { value: 0 }, st: { value: 0 }, sd: { value: new T.Vector3() }, sc: { value: new T.Color() }, t: { value: 0 } };
+    this.skyU = { a: { value: new T.Color() }, b: { value: new T.Color() }, c: { value: new T.Color() }, cl: { value: 0 }, st: { value: 0 }, sd: { value: new T.Vector3() }, sc: { value: new T.Color() }, t: { value: 0 }, orb: { value: new T.Vector4() }, orbC: { value: new T.Color() }, river: { value: 0 } };
     this.sky = new T.Mesh(new T.SphereGeometry(100, 32, 20), new T.ShaderMaterial({ uniforms: this.skyU, side: T.BackSide, depthWrite: false, fog: false,
       vertexShader: 'varying vec3 d; void main(){ d=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: `uniform vec3 a,b,c,sd,sc; uniform float cl,st,t; varying vec3 d;
+      fragmentShader: `uniform vec3 a,b,c,sd,sc,orbC; uniform vec4 orb; uniform float cl,st,t,river; varying vec3 d;
         float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);} float f4(vec2 p){return n(p)*.5+n(p*2.1+7.)*.27+n(p*4.3)*.15+n(p*9.1)*.08;}
         void main(){ vec3 v=normalize(d); float y=v.y; vec3 k=mix(c,b,smoothstep(-.03,.07,y)); k=mix(k,a,smoothstep(.04,.24,y));
           vec2 q=vec2(atan(v.x,-v.z)*7.,y*22.); float w=f4(q+vec2(t*.006,0.)); float m=smoothstep(.5-cl*.4,.95-cl*.3,w); vec3 grey=vec3(dot(k,vec3(.3,.5,.2))); k=mix(k,mix(k,grey,.65)*.86,cl*.8); vec3 lit=mix(c,vec3(1.),.35)*mix(.95,.72,cl)*mix(1.,.3,st); k=mix(k,mix(lit,grey*.78,cl),m*.72);
           vec2 g=vec2(atan(v.x,-v.z),y)*95.; vec2 id=floor(g); float r=h(id); float s=step(.965,r)*smoothstep(.42,.0,length(fract(g)-.5))*(r-.95)*24.; k+=s*st*(1.-cl)*(1.-m)*smoothstep(.02,.2,y);
+          if(river>0.){ float az=atan(v.x,-v.z), f=(y-.115-.03*sin(az*5.+.6))/.045, band=exp(-f*f)*(.35+.9*f4(vec2(az*16.,y*42.))); k+=vec3(.2,.27,.36)*band*river*.62; vec2 g2=vec2(az,y)*210., i2=floor(g2); float r2=h(i2+9.); k+=vec3(.9,.95,1.)*step(.9,r2)*smoothstep(.45,.05,length(fract(g2)-.5))*band*river*(.35+.65*h(i2+3.)*(.7+.3*sin(t*1.7+r2*400.)));
+            float tt=mod(t,9.)/.9, n0=floor(t/9.); if(tt<1.){ vec2 q2=vec2(az-orb.x+.05-h(vec2(n0,2.))*.1,y-.17+h(vec2(n0,5.))*.04)+vec2(tt*.09,tt*.045); float along=dot(q2,vec2(-.894,-.447)), off=dot(q2,vec2(-.447,.894)); k+=vec3(1.)*smoothstep(-.05,0.,along)*step(along,0.)*smoothstep(.0012,.0,abs(off))*sin(tt*3.14)*.9*river; } }
+          if(orb.z>0.){ vec2 q3=vec2(atan(v.x,-v.z),y)-orb.xy; float r3=length(q3), veil=1.-m*.45; float disc=smoothstep(orb.z,orb.z*.95,r3); float spot=orb.w>1.2?1.:.72+.28*smoothstep(.3,.65,n(q3/orb.z*1.7+3.)*.7+n(q3/orb.z*4.+8.)*.3); k=mix(k,orbC*1.25*spot*orb.w,disc*veil); k+=orbC*(exp(-max(0.,r3-orb.z)*26.)*.3*orb.w*(1.-disc)); }
           gl_FragColor=vec4(k,1.); }` }));
     this.sky.layers.set(1); this.sky.renderOrder = -1; this.scene.add(this.sky);
     this.envScene = new T.Scene(); this.envScene.add(new T.Mesh(this.sky.geometry, this.sky.material)); const gd = new T.Mesh(new T.CircleGeometry(90, 20).rotateX(-Math.PI / 2), this.envFloor = new T.MeshBasicMaterial({ color: '#555' })); gd.position.y = -4; this.envScene.add(gd);
@@ -95,13 +99,13 @@ export class Look {
     this.cu.px.value.set(1 / W, 1 / H); this.cu.asp.value = W / H; this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
   }
   set({ time, sky, season, event }) {
-    const a = TIMES[time], [sunK, cloud, wet, shade] = SKIES[sky], changedSeason = this.now?.season !== season || this.now?.sky !== sky, changedEvent = this.now?.event !== event; this.now = { time, sky, season, event };
+    const { a, orb, river = 0, dim } = mood(event, time, sky, TIMES[time]), [sunK, cloud, wet, shade] = dim && sky === 'kumori' ? [.8, .45, 0, .6] : SKIES[sky], changedSeason = this.now?.season !== season || this.now?.sky !== sky, changedEvent = this.now?.event !== event; this.now = { time, sky, season, event };
     const grey = (c, k) => { const q = new T.Color(c), l = q.r * .3 + q.g * .5 + q.b * .2; return q.lerp(new T.Color(l, l, l * 1.06), k); };
-    this.skyU.a.value.set(a.sky[0]); this.skyU.b.value.set(a.sky[1]); this.skyU.c.value.set(a.sky[2]); this.skyU.cl.value = cloud; this.skyU.st.value = a.star; if (cloud > .5) for (const k of 'abc') this.skyU[k].value.copy(grey(this.skyU[k].value, .55).multiplyScalar(.9));
+    this.skyU.a.value.set(a.sky[0]); this.skyU.b.value.set(a.sky[1]); this.skyU.c.value.set(a.sky[2]); this.skyU.cl.value = cloud; this.skyU.st.value = a.star; this.skyU.river.value = river; this.skyU.orb.value.set(0, 0, orb?.[1] || 0, orb?.[2] || 0); this.skyU.orbC.value.set(orb?.[0] || '#000'); if (cloud > .5) for (const k of 'abc') this.skyU[k].value.copy(grey(this.skyU[k].value, .55).multiplyScalar(.9));
     this.sun.color.copy(grey(a.sun[0], cloud * .6)); this.sun.intensity = a.sun[1] * sunK; const d = new T.Vector3(...a.sun[2]).normalize(); this.sun.target.position.set(1, 1, 0); this.sun.position.copy(this.sun.target.position).addScaledVector(d, 40); this.sun.shadow.intensity = shade < 1 ? .35 + shade * .5 : 1;
     const c = this.sun.shadow.camera; c.left = -20; c.right = 20; c.top = 9.5; c.bottom = -9.5; c.near = 8; c.far = 75; c.updateProjectionMatrix();
     this.hemi.color.copy(grey(a.amb[0], cloud * .5)); this.hemi.groundColor.set(a.amb[1]); this.hemi.intensity = a.amb[2] * (1 + cloud * .25);
-    this.scene.fog.color.copy(grey(a.fog, cloud * .7)); this.haze = wet ? 46 : 60; this.town.hills.forEach((h, i) => h.material.color.copy(this.scene.fog.color).lerp(new T.Color(time === 'yoru' ? '#081620' : '#3d5058'), [.55, .28][i]));
+    this.scene.fog.color.copy(grey(a.fog, cloud * .7)); this.haze = dim ? 44 : wet ? 46 : 60; this.town.hills.forEach((h, i) => h.material.color.copy(this.scene.fog.color).lerp(new T.Color(time === 'yoru' ? '#081620' : '#3d5058'), [.55, .28][i]));
     U.snow.value = sky === 'yuki' ? 1 : 0; U.wet.value = wet; this.lamp = Math.min(1, a.lamp + cloud * (time === 'yoru' ? 0 : .22)); this.town.lamps(this.lamp); this.points.forEach(l => { l.intensity = l.userData.p * (this.lamp * this.lamp * .9 + this.lamp * .1); l.visible = this.lamp > .1; });
     this.pOut.uniforms.ex.value = a.exp; U.reflOn.value = wet > .5 && this.level > 1 ? 1 : 0;
     this.envFloor.color.set(time === 'yoru' ? '#1a1820' : '#6d655c'); this.env?.dispose(); this.env = this.pm.fromScene(this.envScene, .03, .1, 120); this.scene.environment = this.env.texture; this.scene.environmentIntensity = time === 'yoru' ? .5 : .55;
@@ -126,7 +130,10 @@ export class Look {
   }
   render(t, focus, { target = null, ap = 1, edge = 0 } = {}) {
     const r = this.r, q = (m, to) => { this.quad.material = m; r.setRenderTarget(to); r.render(this.qs, this.qc); };
-    U.time.value = t; this.skyU.t.value = t; this.fallU.t.value = t; this.fallU.o.value.x = this.cam.position.x; this.town.tick(t, new Date()); this.cam.updateMatrixWorld();
+    U.time.value = t; this.skyU.t.value = t;
+    this.fallU.t.value = t; this.fallU.o.value.x = this.cam.position.x; this.town.tick(t, new Date()); this.cam.updateMatrixWorld();
+    { // 月と太陽は、どの建物を見ていても画面の右上の空に置く。空の丸い天井のどこに当たるかを求める
+      const C = this.cam.position, f = new T.Vector3(.5, .8, .5).unproject(this.cam).sub(C).normalize(), b = C.dot(f), P = f.multiplyScalar(-b + Math.sqrt(b * b - C.lengthSq() + 1e4)).add(C).multiplyScalar(.01), o = this.skyU.orb.value; o.x = Math.atan2(P.x, -P.z); o.y = P.y; }
     this.scene.fog.near = focus + 1; this.scene.fog.far = focus + this.haze;
     if (U.reflOn.value) this.mirror();
     r.setRenderTarget(this.rtS); r.render(this.scene, this.cam);
