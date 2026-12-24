@@ -84,6 +84,7 @@ dialog{border:0;color:inherit;padding:0}dialog::backdrop{background:rgba(8,7,10,
 h3{font-size:22px}h4{font-size:16px;margin:20px 0 8px}#room section{margin-top:28px}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
 .count{font-size:16px}.count b{font:400 34px/1 var(--serif);color:var(--c);margin-right:3px}
+.pickall{margin:0 0 16px}
 .hint{color:var(--soft);font-size:15px;margin:12px 0}
 .empty{padding:30px 20px;text-align:center;background:var(--paper);border-radius:12px;display:grid;gap:16px;justify-items:center}
 .narrow{max-width:460px}.ttl{font-size:27px;margin:4px 0 12px}.hello{font:400 22px var(--serif);margin-bottom:12px}

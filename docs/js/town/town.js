@@ -92,8 +92,9 @@ export class Town {
     this.lens = new T.Group(); this.lens.position.set(0, 6.36, 0); g.add(this.lens);
     const core = new Kit(); core.cyl('bulb', .16, .16, .46, 0, -.23, 0, '#ffe2a6', 12); core.cyl('brass', .24, .3, .1, 0, -.42, 0, '#a88446', 14); this.lens.add(core.build(false));
     this.beamMat = new T.ShaderMaterial({ uniforms: { p: { value: 0 } }, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending,
-      vertexShader: 'varying float r; varying vec3 n,v; void main(){ r=uv.y; n=normalize(normalMatrix*normal); vec4 q=modelViewMatrix*vec4(position,1.); v=normalize(-q.xyz); gl_Position=projectionMatrix*q; }',
-      fragmentShader: 'uniform float p; varying float r; varying vec3 n,v; void main(){ float e=pow(abs(dot(normalize(n),normalize(v))),1.6); float a=e*pow(r,2.2)*p; gl_FragColor=vec4(vec3(1.,.9,.58)*a,a); }' });
+      vertexShader: 'varying float r,side; varying vec3 n,v; void main(){ r=uv.y; n=normalize(normalMatrix*normal); vec4 q=modelViewMatrix*vec4(position,1.); v=normalize(-q.xyz); vec3 ax=normalize((modelViewMatrix*vec4(1.,0.,0.,0.)).xyz); side=1.-smoothstep(.55,.85,abs(ax.z)); gl_Position=projectionMatrix*q; }',
+      fragmentShader: 'uniform float p; varying float r,side; varying vec3 n,v; void main(){ float e=pow(min(1.,abs(dot(normalize(n+1e-5),normalize(v)))+1e-4),1.6), k=clamp((r-.12)/.88,0.,1.); float a=e*k*k*p*clamp(side,0.,1.); gl_FragColor=vec4(vec3(1.,.9,.58)*a,a); }' });
+    // 光の筋は先へ行くほど消え、こちらを向く間は出さない（筋の先の丸い口が輪に見えるため）
     for (const s of [1, -1]) { const c = new T.Mesh(new T.CylinderGeometry(.12, 1.5, 15, 28, 1, true).rotateZ(s * Math.PI / 2).translate(s * 7.6, 0, 0), this.beamMat); c.layers.set(1); this.lens.add(c); }
     this.glow(0, 6.36, 0, 2.9, '#fff2b4', g, 1);
     const b = new Kit(); // 小舟

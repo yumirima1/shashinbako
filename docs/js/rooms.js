@@ -26,11 +26,23 @@ const needLogin = (el, room, view, what) => { el.innerHTML = `<div class="empty"
 async function care(el) {
   if (!await store.me()) return needLogin(el, 'care', '', 'お気に入りの写真を10枚まで、洗濯バサミで留めておけます。留めた写真は、自分だけが見られます。');
   const list = await store.pins(), full = list.length >= RULES.pins;
-  el.innerHTML = `<div class="bar"><p class="count"><b>${list.length}</b> / ${RULES.pins}枚</p><label class="main file">${icon.plus}写真を留める<input type="file" accept="image/*"></label></div>
+  el.innerHTML = `<div class="bar"><p class="count"><b>${list.length}</b> / ${RULES.pins}枚</p><label class="main file">${icon.plus}写真を留める<input type="file" accept="image/*" multiple></label></div>
     <ul class="rope">${Array.from({ length: RULES.pins }, (_, i) => { const p = list[i]; return p ? `<li><button data-id="${p.id}" style="--r:${(i * 37 % 9) - 4}deg"><img src="${src(p.thumb)}" alt="留めた写真 ${i + 1}枚目${p.tags.length ? '（' + esc(p.tags.join('、')) + '）' : ''}">${p.edited ? '<em>編集済み</em>' : ''}${p.maybe ? '<em class="m">大会かも</em>' : ''}</button></li>` : '<li class="none"><i></i></li>'; }).join('')}</ul>
     <p class="hint">ここに留まるのは、小さくした写真です。元の写真は、スマホから消さないでね。</p>`;
-  el.querySelector('input').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) run(null, () => addPin(f, list, full)); };
+  el.querySelector('input').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) run(null, () => f.length === 1 ? addPin(f[0], list, full) : addPins(f, list)); };
   $$(el, '[data-id]').forEach(b => { b.onclick = () => showPin(list.find(p => p.id === b.dataset.id)); });
+}
+// 何枚かまとめて留める。空いている枚数を超えた分は留めない
+async function addPins(files, list) {
+  const room = RULES.pins - list.length; if (room < files.length) throw new Error(room ? `いま留められるのは、あと${room}枚です。${room}枚までで選び直してください。` : `もう${RULES.pins}枚留まっています。1枚ずつ選ぶと、入れ替えられます。`);
+  const outs = []; let bad = 0;
+  for (const [i, f] of files.entries()) { toast(`${i + 1} / ${files.length}枚目を小さくしています…`); try { const b = await photo.open(f); outs.push(await photo.pack(b)); b.close(); } catch { bad++; } }
+  if (!outs.length) throw new Error('選んだ写真は、この端末では開けませんでした。');
+  const v = await sheet(`<h3>${outs.length}枚を留める</h3>${bad ? `<p>${bad}枚は開けませんでした。</p>` : ''}<div class="grid">${outs.map((o, i) => `<img src="${src(o.thumb)}" alt="${i + 1}枚目">`).join('')}</div><h4>札（全部に付く。後で1枚ずつ変えられます）</h4>${chips(TAGS, [], '札')}<button class="main wide">留める</button>`,
+    (d, close) => { d.querySelector('.wide').onclick = () => close({ tags: picked(d), maybe: false }); });
+  if (!v) return;
+  let n = 0; try { for (const o of outs) { await store.pin({ ...o, ...v }); n++; } } finally { if (n) { await changed(); go('care'); } }
+  toast(`${n}枚を留めました。元の写真は、スマホから消さないでね。`);
 }
 async function addPin(file, list, full, wasEdited) {
   toast('写真を小さくしています…');
@@ -182,11 +194,15 @@ async function tower(el) {
 
 /* ==== 最近撮ったもの ==== */
 // この端末の中だけに置く。並ぶのは、写真箱から撮った写真と、自分で選んで入れた写真だけ
-export async function addRecent(files) { for (const f of files) await recent.add(f); }
+export async function addRecent(files) {
+  let n = 0, bad = 0;
+  for (const f of files) { if (files.length > 1) toast(`${++n} / ${files.length}枚目を入れています…`); try { await recent.add(f); } catch (e) { if (files.length === 1) throw e; bad++; } }
+  if (files.length > 1) toast(bad ? `${files.length - bad}枚を入れました。${bad}枚は開けませんでした。` : `${files.length}枚を入れました。`);
+}
 async function recentView(el) {
   const list = await recent.all();
-  el.innerHTML = `<div class="bar"><p class="count"><b>${list.length}</b>枚</p><div class="row"><label class="sub file">写真を選ぶ<input type="file" accept="image/*" multiple></label><label class="main file">カメラ<input type="file" accept="image/*" capture="environment"></label></div></div>
-    ${list.length ? `<div class="three">${list.map((p, i) => `<button data-id="${p.id}"><img loading="lazy" src="${src(p.thumb)}" alt="${jpDate(p.at)}の写真 ${i + 1}枚目">${p.edited ? '<em>編集済み</em>' : ''}</button>`).join('')}</div>` : '<div class="empty"><p>まだ写真がありません。「カメラ」で撮るか、スマホの写真から選ぶと、ここに並びます。</p></div>'}
+  el.innerHTML = `<div class="bar"><p class="count"><b>${list.length}</b>枚</p><div class="row"><label class="sub file">カメラ<input type="file" accept="image/*" capture="environment"></label></div></div><label class="main wide file pickall">${icon.plus}スマホの写真から選ぶ（何枚でも）<input type="file" accept="image/*" multiple></label>
+    ${list.length ? `<div class="three">${list.map((p, i) => `<button data-id="${p.id}"><img loading="lazy" src="${src(p.thumb)}" alt="${jpDate(p.at)}の写真 ${i + 1}枚目">${p.edited ? '<em>編集済み</em>' : ''}</button>`).join('')}</div>` : '<div class="empty"><p>まだ写真がありません。スマホの写真から選ぶか、「カメラ」で撮ると、ここに並びます。</p></div>'}
     <p class="hint">ここの写真は、この端末の中だけにあります。写真箱のカメラで撮った写真は、開いて「保存」を押すと、スマホの写真にも残ります。</p>`;
   $$(el, 'input').forEach(i => { i.onchange = () => run(null, async () => { const f = [...i.files]; i.value = ''; await addRecent(f); await changed(); await go('recent'); }); });
   $$(el, '[data-id]').forEach(b => { b.onclick = () => showRecent(list.find(p => p.id === b.dataset.id)); });
