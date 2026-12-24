@@ -19,13 +19,15 @@ export function start(fn) {
   out = fn; addEventListener('deviceorientation', read);
   if (CONFIG.preview && window.claude?.use) Promise.race([claude.use('permissions'), new Promise(r => setTimeout(r, 8000, null))]).then(async p => { if (p) { frame = { p, state: await p.state?.('motion') }; } }).catch(() => {});
 }
+// iPhoneは、開き直すたびに許可が切れる。前に許した人には勝手に聞かず、押した時だけ聞くボタンを出す
+export const wantsTap = () => moves() && !live && !frame && matchMedia('(pointer:coarse)').matches && typeof DeviceOrientationEvent !== 'undefined' && !!DeviceOrientationEvent.requestPermission && memo.get(ASKED) === 'yes';
 // 最初のシャッターの時に、一度だけ聞く。断られたら二度と聞かず、指とマウスで動かす
 export async function askOnce(again) {
   if (!moves() || live || !matchMedia('(pointer:coarse)').matches) return;
   const need = typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission, was = memo.get(ASKED);
-  if (was === 'no' && !again) return;
+  if (was !== null && !again) return;
   try {
-    if (frame && frame.state !== 'unavailable' && frame.state !== 'granted' && (was === null || again)) { memo.set(ASKED, 'yes'); frame.state = await frame.p.request(['motion']); }
+    if (frame && frame.state !== 'unavailable' && frame.state !== 'granted') { memo.set(ASKED, 'yes'); frame.state = await frame.p.request(['motion']); }
     if (need) memo.set(ASKED, await DeviceOrientationEvent.requestPermission() === 'granted' ? 'yes' : 'no');
   } catch { if (need) memo.set(ASKED, 'no'); }
 }

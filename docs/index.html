@@ -18,18 +18,30 @@
 <meta name="theme-color" content="#121116">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Antique&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
 <link rel="stylesheet" href="css/style.css">
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/rooms.js">
+<link rel="modulepreload" href="js/store.js">
+<link rel="modulepreload" href="js/store-remote.js">
+<link rel="modulepreload" href="js/photo.js">
+<link rel="modulepreload" href="js/map-data.js">
 <link rel="modulepreload" href="js/vendor/three.core.min.js">
+<link rel="modulepreload" href="js/vendor/three.module.min.js">
+<link rel="modulepreload" href="js/town/view.js">
+<link rel="modulepreload" href="js/town/look.js">
+<link rel="modulepreload" href="js/town/town.js">
+<link rel="modulepreload" href="js/town/kit.js">
+<link rel="modulepreload" href="js/town/tex.js">
 </head>
 <body>
 <main>
   <h1>写真箱</h1>
+  <div id="cover" aria-hidden="true"></div>
   <canvas id="stage" aria-hidden="true"></canvas>
   <p id="warm">街を用意しています</p>
   <div id="finder" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   <div id="focus" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-  <header><span id="mark">写真箱</span><button id="now" aria-expanded="false" aria-controls="try"></button></header>
+  <header><span id="mark">写真箱</span><button id="lean" hidden>傾きで動かす</button><button id="now" aria-expanded="false" aria-controls="try"></button></header>
   <section id="try" aria-label="見本の切り替え" hidden><p>見本用の切り替えです。本番では、日付と福岡市の天気に合わせて変わります。</p><div></div><footer><button data-reset>いまの日時に戻す</button><button data-shut>とじる</button></footer></section>
   <nav id="list" aria-label="機能の一覧"></nav>
   <div id="deck">

@@ -22,6 +22,7 @@ export class Look {
     this.canvas = canvas; this.level = level;
     const r = this.r = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; r.toneMapping = T.NoToneMapping; r.outputColorSpace = T.LinearSRGBColorSpace; r.info.autoReset = true;
+    r.debug.checkShaderErrors = false; // 1つずつ出来上がりを待たず、まとめて用意する
     makeMaterials();
     const s = this.scene = new T.Scene(); s.fog = new T.Fog('#fff', 22, 78);
     this.cam = new T.PerspectiveCamera(22, 1, 3, 150); this.cam.layers.enable(1);
@@ -109,6 +110,14 @@ export class Look {
     if (changedEvent) { this.town.event(event); this.town.lamps(this.lamp); } if (changedSeason) this.town.season(season, sky);
     this.scene.traverse(o => { if (o.isMesh) o.matrixAutoUpdate && o.updateMatrix(); }); this.r.shadowMap.needsUpdate = true;
   }
+  // 描くための準備（シェーダー）を、まとめて並行に済ませる。待つ間も画面は固まらない
+  async warm() {
+    const r = this.r, all = new T.Scene(); for (const m of [this.pAO, this.pHalf, this.pBlur, this.pBright, this.pGauss, this.pOut]) all.add(new T.Mesh(this.quad.geometry, m));
+    r.setRenderTarget(this.rtS); const a = r.compileAsync(this.scene, this.cam); r.setRenderTarget(this.rtH); const b = r.compileAsync(all, this.qc); r.setRenderTarget(null);
+    await Promise.race([Promise.all([a, b]), new Promise(ok => setTimeout(ok, 15e3))]);
+  }
+  // 端末がしばらく離れた間に絵の記憶を消した時、読み込み直さずに作り直す
+  again() { const n = this.now; this.now = null; this.env = null; this.pm = new T.PMREMGenerator(this.r); this.set(n); }
   mirror() { // 濡れた地面に映る街
     const c = this.cam, m = this.mc ||= new T.PerspectiveCamera(), p = c.position, d = new T.Vector3(0, 0, -1).applyQuaternion(c.quaternion);
     m.position.set(p.x, -p.y, p.z); m.up.set(0, 1, 0).applyQuaternion(c.quaternion); m.up.y *= -1; m.up.negate(); m.up.set(-m.up.x, -m.up.y, -m.up.z); m.lookAt(p.x + d.x, -(p.y + d.y), p.z + d.z); m.projectionMatrix.copy(c.projectionMatrix); m.projectionMatrixInverse.copy(c.projectionMatrixInverse); m.updateMatrixWorld();

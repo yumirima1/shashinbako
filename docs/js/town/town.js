@@ -60,7 +60,7 @@ export class Town {
     flat('stoneG', -13.2, 21, -10, 2.75, .1, '#c4bcb2'); flat('roadG', -13.2, 21, 2.75, 7.6, 0, '#a09ea6'); flat('stoneG', -13.2, 21, 7.6, 10, .1, '#b3aca4');
     const k = new Kit();
     for (let i = 0; i < 28; i++) k.box('stone', 1.18, .2, .2, -12.6 + i * 1.2, -.08, 2.72, '#b9b2a6');
-    for (let i = 0; i < 9; i++) k.box('smooth', .9, .012, .12, -11 + i * 3.6, .002, 5.2, '#d8d2c0', { b: 0 });
+    for (let i = 0; i < 9; i++) if (i !== 5) k.box('smooth', .9, .012, .12, -11 + i * 3.6, .002, 5.2, '#d8d2c0', { b: 0 });
     for (let i = 0; i < 7; i++) k.box('smooth', .34, .012, 3.6, 4 + i * .62, .003, 5.1, '#cfc9ba', { b: 0 });
     // 岸壁と、模型の台のふち
     k.box('stone', .6, 3, 20, -13.4, -2.85, 0, '#8a8580'); k.box('wood', 46, .9, .5, 1, -1.6, 10.4, '#6a4a34'); k.box('wood', 46, 1.6, .3, 1, -1.7, 10.2, '#4c3426');
@@ -113,14 +113,14 @@ export class Town {
     for (const [y, sag] of [[1.88, .03], [1.42, .03]]) k.wire([-1.98, y, -.2], [.46, y, -.2], sag, .008, '#e8dcc2');
     k.box('smooth', .07, 1.9, .1, -2, .6, -.02, wd); k.box('smooth', .07, 1.9, .1, .48, .6, -.02, wd); k.box('smooth', 2.55, .08, .12, -.76, .6, -.02, wd);
     // 扉
-    k.box('wood', 1, 2.12, .08, 1.49, .12, -.32, gr); k.window(.66, 1.2, 1.49, .82, -.29, { lamp: '#ffbe78', kind: 1, frame: '#1f3630', sill: null }); k.ball('brass', .04, 1.12, 1.05, -.22, '#c6a05a'); k.box('stone', 1.2, .12, .7, 1.49, .1, 0, '#a59d92');
+    k.box('wood', 1, 2.12, .08, 1.49, .12, -.32, gr); k.window(.66, 1.2, 1.49, .82, -.28, { lamp: '#ffbe78', kind: 1, frame: '#1f3630', sill: null }); k.ball('brass', .04, 1.12, 1.05, -.22, '#c6a05a'); k.box('stone', 1.2, .12, .7, 1.49, .1, 0, '#a59d92');
     sign(k.g = new T.Group(), signTex(256, 128, '#efe6d2', '#8a2f22', [['営業中', 62, .5, .5]], { rust: .1 }), .34, .17, 1.49, 1.22, -.22);
     // 店の看板と日よけ
     k.box('wood', 4.7, .62, .16, 0, 2.72, .06, '#1f3630'); k.box('stone', 4.95, .1, .32, 0, 3.36, .08, '#b8ad9b'); k.box('stone', 4.95, .08, .24, 0, 2.62, .06, '#b8ad9b');
     for (let i = 0; i < 15; i++) { const c = i % 2 ? cream : '#93392c', x = -2.24 + i * .32; k.box('smooth', .322, .03, 1.02, x, 2.4, .5, c, { r: [.3, 0, 0], b: 0 }); k.box('smooth', .322, .17, .025, x, 2.1, .985, c, { b: 0 }); k.cyl('smooth', .16, .16, .025, x, 2.09, .985, c, 14, [Math.PI / 2, 0, 0]); }
     // 2階
     for (const [x, kd] of [[-1.5, 0], [0, 2], [1.5, 4]]) { k.window(.86, 1.12, x, 3.74, 0, { lamp: kd === 4 ? null : ['#ffb86c', '', '#ffd9a0'][kd], kind: kd, frame: cream, bars: 1 }); k.box('stone', 1.16, .16, .12, x, 4.94, .05, '#b8ad9b'); }
-    k.box('stone', 4.98, .16, 3.66, 0, 5.22, -1.65, '#b8ad9b'); k.box('brick', 4.7, .34, .2, 0, 5.36, .02, br); for (const s of [-1, 1]) k.box('brick', .2, .34, 3.4, s * 2.25, 5.36, -1.7, br); k.box('stone', 4.86, .07, .3, 0, 5.7, .02, '#b8ad9b');
+    k.box('stone', 4.98, .16, 3.66, 0, 5.22, -1.65, '#b8ad9b'); k.box('brick', 4.7, .34, .2, 0, 5.36, .02, br); for (const s of [-1, 1]) k.box('brick', .2, .34, 3.4, s * 2.24, 5.36, -1.7, br); k.box('stone', 4.86, .07, .3, 0, 5.7, .02, '#b8ad9b');
     k.box('brick', .5, 1.1, .5, -1.5, 5.36, -2.2, br); k.cyl('metal', .12, .14, .4, -1.5, 6.46, -2.2, '#6b6460', 12);
     // 袖看板
     k.box('metal', .06, .06, .56, 2.12, 4.86, .26, '#2d2c30'); k.box('metal', .06, .06, .56, 2.12, 3.64, .26, '#2d2c30'); k.box('metal', .16, 1.7, .5, 2.12, 3.4, .5, '#2d2c30', { b: .03 });
@@ -132,7 +132,7 @@ export class Town {
     // 留めた写真
     this.pinTex = canvasTex(1280, 512, (x, w, h) => this.live.pins.slice(0, 10).forEach((im, i) => { const X = (i % 5) * 256, Y = (i / 5 | 0) * 256; x.save(); x.translate(X + 128, Y + 128); x.rotate(((i * 37 % 9) - 4) * .012); x.fillStyle = '#f7f2e6'; x.fillRect(-92, -104, 184, 214); x.drawImage(im, -80, -92, 160, 164); x.fillStyle = '#c58a56'; x.fillRect(-9, -124, 18, 42); x.fillStyle = '#7d5230'; x.fillRect(-9, -106, 18, 5); x.restore(); }));
     const pm = new T.Mesh(new T.PlaneGeometry(2.3, .92), new T.MeshStandardMaterial({ map: this.pinTex, alphaTest: .5, roughness: .5, emissive: '#fff', emissiveMap: this.pinTex, emissiveIntensity: .1 })); pm.position.set(-.76, 1.42, -.18); g.add(pm); this.pinMesh = pm;
-    const gl = new T.Mesh(new T.PlaneGeometry(2.44, 1.8), new T.MeshPhysicalMaterial({ color: '#0c1216', transparent: true, opacity: .1, roughness: .03, envMapIntensity: 2.2, depthWrite: false })); gl.position.set(-.76, 1.56, -.05); g.add(gl);
+    const gl = new T.Mesh(new T.PlaneGeometry(2.44, 1.8), new T.MeshStandardMaterial({ color: '#0c1216', transparent: true, opacity: .1, roughness: .03, envMapIntensity: 2.2, depthWrite: false })); gl.position.set(-.76, 1.56, -.05); g.add(gl);
   }
 
   bench() {
@@ -213,13 +213,14 @@ export class Town {
     const p = PLACES.office, k = new Kit(), wall = '#5f7a76', st = '#b3a894';
     k.box('stone', 3.8, .9, 3.2, 0, .1, -1.6, '#8d857a'); k.box('brick', 3.6, 4.3, 3, 0, 1, -1.6, '#8e5a4a'); k.box('stone', 3.84, .18, 3.26, 0, .98, -1.6, st); k.box('stone', 3.9, .18, 3.3, 0, 3.02, -1.6, st);
     for (const s of [-1, 1]) for (let i = 0; i < 10; i++) k.box('stone', i % 2 ? .3 : .44, .4, .1, s * (1.82 - (i % 2 ? .15 : .22)), 1.14 + i * .42, -.09, st);
-    for (const x of [-1.05, 0, 1.05]) { k.window(.56, 1.2, x, 3.5, -.1, { lamp: x ? '#ffc684' : null, kind: x > 0 ? 1 : 4, frame: '#e2d8c4' }); k.cyl('stone', .36, .36, .1, x, 4.72, -.08, st, 20, [Math.PI / 2, 0, 0]); }
-    k.window(.6, 1.1, 1.08, 1.45, -.1, { lamp: '#ffb866', kind: 2, frame: '#e2d8c4' }); k.window(.6, 1.1, -1.12, 1.45, -.1, { lamp: '#ffb866', kind: 0, frame: '#e2d8c4' });
-    k.box('stone', 1.24, 2.1, .24, 0, .1, .02, st); k.cyl('stone', .62, .62, .24, 0, 2.08, .02, st, 28, [Math.PI / 2, 0, 0]); k.box('wood', .86, 1.86, .1, 0, .22, .14, '#2e3f45'); k.cyl('wood', .43, .43, .1, 0, 1.94 + .09, .14, '#2e3f45', 24, [Math.PI / 2, 0, 0]);
+    for (const x of [-1.02, 0, 1.02]) { k.window(.56, 1.2, x, 3.5, -.1, { lamp: x ? '#ffc684' : null, kind: x > 0 ? 1 : 4, frame: '#e2d8c4' }); k.cyl('stone', .36, .36, .1, x, 4.72, -.08, st, 20, [Math.PI / 2, 0, 0]); }
+    k.window(.6, 1.1, .99, 1.45, -.1, { lamp: '#ffb866', kind: 2, frame: '#e2d8c4' }); k.window(.6, 1.1, -.99, 1.45, -.1, { lamp: '#ffb866', kind: 0, frame: '#e2d8c4' });
+    // 重なる面は少しずらす（同じ面にあると、動いた時にちらつく）
+    k.box('stone', 1.24, 2.1, .24, 0, .1, .02, st); k.cyl('stone', .62, .62, .22, 0, 2.09, .02, st, 28, [Math.PI / 2, 0, 0]); k.box('wood', .86, 1.86, .1, 0, .22, .14, '#2e3f45'); k.cyl('wood', .43, .43, .08, 0, 1.94 + .1, .14, '#2e3f45', 24, [Math.PI / 2, 0, 0]);
     for (const s of [-1, 1]) for (const y of [.42, 1.1]) k.box('wood', .28, .5, .03, s * .2, y, .19, '#3f555c'); k.ball('brass', .04, .06, 1.02, .22, '#d1a856'); k.box('stone', 1.6, .13, .7, 0, .1, .42, '#a59d92'); k.box('stone', 1.4, .11, .36, 0, .23, .26, '#a59d92');
     k.box('stone', 4, .2, 3.4, 0, 5.3, -1.6, st); k.box('stone', 3.84, .12, 3.2, 0, 5.18, -1.6, st);
     k.geo('roof', new T.CylinderGeometry(.9, 2.72, 1.15, 4).rotateY(Math.PI / 4).scale(1, 1, .84), 0, 6.07, -1.6, '#5b8a80'); k.box('metal', 1.36, .1, 1.14, 0, 6.62, -1.6, '#4b756c'); 
-    k.box('stone', 1.1, 1.05, .3, 0, 5.46, -.2, st); k.cyl('stone', .55, .55, .3, 0, 6.5 - .14, -.2, st, 26, [Math.PI / 2, 0, 0]); k.cyl('smooth', .4, .4, .06, 0, 6.12, -.03, '#f2ead6', 28, [Math.PI / 2, 0, 0]); k.geo('brass', new T.TorusGeometry(.41, .035, 8, 32), 0, 6.15, 0, '#a88446');
+    k.box('stone', 1.1, 1.05, .3, 0, 5.46, -.2, st); k.cyl('stone', .54, .54, .28, 0, 6.5 - .13, -.2, st, 26, [Math.PI / 2, 0, 0]); k.cyl('smooth', .4, .4, .06, 0, 6.12, -.03, '#f2ead6', 28, [Math.PI / 2, 0, 0]); k.geo('brass', new T.TorusGeometry(.41, .035, 8, 32), 0, 6.15, 0, '#a88446');
     for (let i = 0; i < 12; i++) { const a = i * .5236; k.box('smooth', .02, .07, .01, Math.sin(a) * .33, 6.115 + Math.cos(a) * .33, .005, '#2b2a2e', { b: 0, r: [0, 0, -a] }); }
     k.cyl('metal', .02, .02, 1.3, 0, 6.7, -1.6, '#3a3a40', 6); k.ball('brass', .07, 0, 8.02, -1.6, '#c6a05a');
     k.box('wood', 1.7, .42, .1, 0, 2.54, .1, '#2a2c33');

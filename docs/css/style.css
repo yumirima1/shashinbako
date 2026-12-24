@@ -15,6 +15,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 main{position:fixed;inset:0;height:100vh;height:100dvh;overflow:hidden;background:#141318}
 #stage{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;opacity:0;transition:opacity .9s}
 #stage:active{cursor:grabbing}.ready #stage{opacity:1}
+#cover{position:absolute;inset:-30px;background:#1a1d22 center/cover;filter:blur(9px) brightness(.62);transition:opacity .9s}.ready #cover,.flat #cover{opacity:0}.listing #cover{display:none}
 #warm{position:absolute;left:0;right:0;top:40%;text-align:center;color:var(--soft);transition:opacity .4s}.ready #warm,.listing #warm,.flat #warm{opacity:0}
 #finder{position:absolute;pointer-events:none;inset:calc(14px + var(--st)) 14px calc(212px + var(--sb))}
 #finder i,#focus i{position:absolute;width:22px;height:22px;border:solid rgba(255,250,240,.8);border-width:1.5px 0 0 1.5px}
@@ -23,7 +24,7 @@ main{position:fixed;inset:0;height:100vh;height:100dvh;overflow:hidden;backgroun
 #focus i{width:15px;height:15px;border-color:#ffcf86;border-width:2px 0 0 2px;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))}
 header{position:absolute;z-index:3;top:calc(22px + var(--st));left:30px;right:26px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;text-shadow:0 1px 8px rgba(0,0,0,.65)}
 #mark{font:400 21px/1 var(--serif)}
-#now{pointer-events:auto;min-height:44px;margin:-8px 0;padding:0 14px;border-radius:22px;font-size:14px;font-weight:700;color:var(--ink);background:rgba(20,18,24,.55)}#now:disabled{background:none;cursor:default}
+#lean{margin-left:auto}#now,#lean{pointer-events:auto;min-height:44px;margin:-8px 0;padding:0 14px;border-radius:22px;font-size:14px;font-weight:700;color:var(--ink);background:rgba(20,18,24,.55)}#now:disabled{background:none;cursor:default}
 #try{position:absolute;z-index:5;top:calc(74px + var(--st));right:14px;width:min(calc(100vw - 28px),380px);max-height:calc(100vh - 100px);max-height:calc(100dvh - 100px);overflow:auto;padding:16px;border-radius:14px;background:rgba(26,24,30,.96);box-shadow:0 14px 40px rgba(0,0,0,.5)}
 #try p{font-size:14px;color:var(--soft)}#try fieldset{display:flex;flex-wrap:wrap;gap:6px;border:0;margin:12px 0 0;padding:0}#try legend{padding:0;font-size:14px;margin-bottom:4px}
 #try button{min-height:44px;padding:0 13px;border-radius:8px;background:var(--up);font-size:15px}#try [aria-pressed=true]{background:var(--ink);color:#1b191f;font-weight:700}#try footer{display:flex;gap:8px;margin-top:16px}#try footer button{flex:1;background:none;border:1px solid var(--line)}

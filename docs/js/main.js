@@ -16,6 +16,9 @@ const $ = id => document.getElementById(id), all = q => [...document.querySelect
 const memo = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* 保存できない端末では覚えないだけ */ } } };
 // いつも街を出す。管理棟の設定でタイルを選んだ端末と、立体を描けない端末だけ、一覧にする
 let tiles = memo.get('shashinbako.view') === 'tiles', view = null, aim = -1;
+let spot0 = (w => CONFIG.rememberPlace && w !== null && w >= 0 && w <= 5 ? +w : 2)(memo.get('shashinbako.place'));
+// 看板の書体。届くのを待って画面が止まらないよう、後から足す
+const lettered = new Promise(ok => { const l = document.createElement('link'); l.onload = l.onerror = ok; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Zen+Antique&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap'; document.head.append(l); });
 const quick = matchMedia('(prefers-reduced-motion:reduce)');
 
 /* ---- 名前の並びと一覧 ---- */
@@ -62,23 +65,26 @@ async function changed() {
   view?.look.town.setLive(live); wake();
 }
 function setView(v) { tiles = v; memo.set('shashinbako.view', v ? 'tiles' : 'town'); setMode(); if (!v && !view) boot().then(() => ready).then(changed); }
-setupRooms({ go, changed, setView, isTiles: () => tiles, motion: { on: tilt.moves, set: tilt.set } });
+setupRooms({ go, changed, setView, isTiles: () => tiles, took: () => took, motion: { on: tilt.moves, set: tilt.set } });
 const ready = store.start().then(changed).catch(e => console.error(e));
 
 /* ---- ファインダー ---- */
 const reach = () => { const d = $('deck').getBoundingClientRect(), wide = innerHeight < 520; return wide ? [44, 16, innerWidth - d.left] : [innerHeight < 701 ? 46 : 66, innerHeight - d.top + (innerHeight < 701 ? -4 : 6), 0]; };
 function look(i, now) { // その物の方を向く
-  if (!view) return; view.to = Math.max(0, Math.min(5, i)); if (now || quick.matches) { view.at = view.to; view.vel = 0; } mark(); memo.set('shashinbako.place', view.to); wake();
+  if (!view) { spot0 = Math.max(0, Math.min(5, i)); cover(); mark(); return; }
+  view.to = Math.max(0, Math.min(5, i)); if (now || quick.matches) { view.at = view.to; view.vel = 0; } mark(); memo.set('shashinbako.place', view.to); wake();
 }
 function mark() {
-  const i = view ? Math.round(view.to) : -1; if (i === aim) return; aim = i; const b = BUILDINGS[i]; if (!b) return;
+  const i = view ? Math.round(view.to) : tiles ? -1 : spot0; if (i === aim) return; aim = i; const b = BUILDINGS[i]; if (!b) return;
   all('#modes button').forEach((x, n) => n === i ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current'));
   $('modes').style.setProperty('--i', i); $('cap-name').textContent = b.name; $('cap-line').textContent = b.line; $('shutter').setAttribute('aria-label', `${b.name}を撮って、${b.role}を開く`);
   const s = $('modes').children[i]; $('modes').scrollTo({ left: s.offsetLeft - ($('modes').clientWidth - s.offsetWidth) / 2, behavior: quick.matches ? 'auto' : 'smooth' });
 }
 let busy = false;
-async function shoot(i = view.to) {
-  if (busy || document.querySelector('dialog[open]')) return; busy = true;
+async function shoot(i = view ? view.to : spot0) {
+  if (busy || document.querySelector('dialog[open]')) return;
+  if (!view || !up) { const id = BUILDINGS[i].id; return id === 'dice' ? roll(true) : enter(id); } // 街の用意ができる前でも、機能は使える
+  busy = true;
   try {
     const ask = tilt.askOnce(); // 許可を聞く窓は、指で押した直後でないと開けない
     if (i !== view.to) { look(i); for (let n = 0; n < 60 && Math.abs(view.at - i) > .04; n++) await wait(33); }
@@ -138,12 +144,12 @@ if (CONFIG.preview) {
 } else { $('now').disabled = true; $('try').hidden = true; }
 
 /* ---- 動かす。見えている時だけ、止まっている時は1秒30コマ ---- */
-let last = 0, seen = 0, slow = [], dirty = true;
+let took = '', up = false, last = 0, seen = 0, slow = [], dirty = true;
 let dpr = Math.min(devicePixelRatio || 1, +memo.get('shashinbako.sharp') || 2);
 function wake() { dirty = true; }
 function frame(now) {
   requestAnimationFrame(frame);
-  if (!view || document.hidden || tiles || $('room').open && !$('room').classList.contains('leave')) { last = now; return; }
+  if (!view || !up || document.hidden || tiles || $('room').open && !$('room').classList.contains('leave')) { last = now; return; }
   const frozen = quick.matches || !tilt.moves(), moving = view.moving || drag || view.rolling; if (!moving && !dirty && (frozen || now - last < 31)) return;
   const gap = now - last, dt = Math.min(.05, gap / 1000); last = now; dirty = false; view.step(frozen && !moving ? 0 : dt, !!drag && drag.far > 8); view.draw(); if (view.moving) dirty = true; place(moving);
   // 重い端末では、少しずつ絵を粗くして軽さを守る。看板の字が読める1.4倍より下げない。
@@ -161,14 +167,20 @@ async function boot() {
   if (view) return;
   try {
     const { View } = await import('./town/view.js'); if (tiles) return;
-    const level = memo.get('shashinbako.effects') !== null ? +memo.get('shashinbako.effects') : (navigator.deviceMemory || 8) <= 3 ? 1 : 2; view = new View(stage, level);
-    const was = memo.get('shashinbako.place'); view.at = view.to = CONFIG.rememberPlace && was !== null && was >= 0 && was <= 5 ? +was : 2; size(); mark(); dress(); view.draw(); view.draw(); document.body.classList.add('ready');
-    stage.addEventListener('webglcontextlost', e => { e.preventDefault(); location.reload(); }, { once: true });
-    document.fonts?.load('40px "Zen Antique"', '灯台写真店整理と編集アパート共有掲示板大会管理棟締切まで日').then(() => document.fonts.load('700 40px "Zen Kaku Gothic New"', 'スポット整理と編集共有大会営業中いたします')).then(() => { view.look.town.retype(); wake(); }).catch(() => {});
+    const level = memo.get('shashinbako.effects') !== null ? +memo.get('shashinbako.effects') : (navigator.deviceMemory || 8) <= 3 ? 1 : 2; const t1 = performance.now(); await wait(30); const made = new View(stage, level); const t2 = performance.now(); await wait(0); view = made;
+    view.at = view.to = spot0; size(); mark(); dress(); await view.look.warm(); const t3 = performance.now(); view.draw(); view.draw(); up = true; const s = (a, b) => ((b - a) / 1000).toFixed(1), t4 = performance.now(); took = `${s(0, t4)}秒（読み込み${s(0, t1)}、街を組む${s(t1, t2)}、描く用意${s(t2, t3)}、最初の1枚${s(t3, t4)}）`; document.body.classList.add('ready');
+    let late; stage.addEventListener('webglcontextlost', e => { e.preventDefault(); up = false; late = setInterval(() => { if (!document.hidden) location.reload(); }, 5000); });
+    stage.addEventListener('webglcontextrestored', () => { clearInterval(late); view.look.again(); up = true; wake(); });
+    if (tiles) return;
+    lettered.then(() => document.fonts.load('40px "Zen Antique"', '灯台写真店整理と編集アパート共有掲示板大会管理棟締切まで日')).then(() => document.fonts.load('700 40px "Zen Kaku Gothic New"', 'スポット整理と編集共有大会営業中いたします')).then(() => { view.look.town.retype(); wake(); }).catch(() => {});
   } catch (e) { console.error(e); view = null; document.body.classList.add('flat'); tiles = true; setMode(); toast('この端末では立体の街を描けないため、一覧で表示しています。'); }
 }
+// 街ができるまでの間、行き先の写真をぼかして出しておく
+function cover() { if (!tiles) $('cover').style.backgroundImage = `url("img/${BUILDINGS[spot0].id}.jpg")`; }
 function setMode() { document.body.classList.toggle('listing', tiles); $('list').inert = !tiles; aim = -1; if (view) { mark(); size(); } }
-setMode(); tilt.start((x, y) => { if (view && !drag) { view.swayTo = [x, y]; } });
+cover(); setMode(); tilt.start((x, y) => { if (view && !drag) { view.swayTo = [x, y]; } });
+setTimeout(() => { $('lean').hidden = !tilt.wantsTap(); }, 1500);
+$('lean').onclick = () => { $('lean').hidden = true; tilt.askOnce(true); };
 if (!tiles) boot().then(() => ready).then(changed); else $('cap-name').textContent = '';
 moment.weather().then(dress); setInterval(() => { if (!document.hidden) moment.weather().then(dress); }, 60e3);
 requestAnimationFrame(frame);
