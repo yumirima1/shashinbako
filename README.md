@@ -38,7 +38,7 @@ python3 -m http.server 8000 --directory docs
 | `js/photo.js` | 写真を小さくする、編集する、スマホに保存する（端末の中だけで処理） |
 | `js/map.js` | 地図。`map/` のデータを読んで画面で描く。よその配信元には取りに行かない |
 | `map/` | 地図のデータ（`tools/map.py` で作る）。道路、水、緑、名前は © OpenStreetMap contributors（ODbL）、建物はほかに Microsoft ML Buildings（ODbL）と doi:10.5281/zenodo.8174931（CC BY 4.0）。Overture Maps 2026-12-16 版から |
-| `js/spots.js` | 写真スポット324か所。見本で使い、本番には同じものをデータベースに入れてある |
+| `js/spots.js` | 写真スポット321か所。見本で使い、本番には同じものをデータベースに入れてある |
 | `js/guide.js` | 初めての人への案内 |
 | `js/update.js` `sw.js` | 更新の食い違いを防ぐ。新しい版のファイルが全部そろってから、次に開いた時に切り替える |
 | `js/spot-candidates.js` | スポットの候補68か所。© OpenStreetMap contributors（ODbL） |
