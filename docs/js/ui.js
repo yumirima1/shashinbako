@@ -33,6 +33,17 @@ export function sheet(html, fill, cls = '') {
     d.showModal();
   });
 }
+// 何枚もの写真を1枚ずつ扱う間、どこまで進んだかを出し続ける。途中でやめることもできる
+export async function steps(title, items, work) {
+  let stop = false, n = 0, bad = 0, full, shut, show;
+  sheet(`<h3>${title}</h3><p class="count"><b></b> / ${items.length}枚目</p><progress max="${items.length}" value="0"></progress><p class="hint">終わるまで、この画面のまま待ってください。</p><button class="sub wide">ここでやめる</button>`,
+    (d, close) => { shut = close; d.setAttribute('aria-live', 'polite'); show = i => { d.querySelector('b').textContent = i + 1; d.querySelector('progress').value = i; }; d.querySelector('.wide').onclick = () => close(); }).then(v => { stop = v !== 'end'; });
+  for (const [i, x] of items.entries()) {
+    if (stop) break; show(i); await new Promise(r => setTimeout(r, 30)); // 画面を描く間を空ける
+    try { await work(x); n++; } catch (e) { if (e.full) { full = e; n++; break; } bad++; }
+  }
+  shut('end'); return { n, bad, full, stop };
+}
 export const ask = (title, body, choices) => sheet(`<h3>${esc(title)}</h3><p>${esc(body)}</p><div class="col">${choices.map(([v, t, c]) => `<button class="${c || 'sub'}" data-v="${v}">${esc(t)}</button>`).join('')}</div>`,
   (d, close) => d.querySelectorAll('[data-v]').forEach(b => { b.onclick = () => close(b.dataset.v); }));
 

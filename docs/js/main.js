@@ -117,7 +117,7 @@ $('shutter').onclick = () => shoot();
 $('modes').onclick = e => { const b = e.target.closest('[data-i]'); if (b) look(+b.dataset.i); };
 $('list').onclick = e => { const b = e.target.closest('[data-open]'); if (!b) return; const id = BUILDINGS[b.dataset.open].id; id === 'dice' ? roll(true) : enter(id); };
 $('recent').onclick = () => enter('recent');
-$('camera').onchange = e => { const f = [...e.target.files]; e.target.value = ''; run(null, async () => { await addRecent(f); await changed(); await enter('recent'); }); };
+$('camera').onchange = e => { const i = e.target, f = [...i.files]; if (f.length) run(null, async () => { try { await addRecent(f); } finally { i.value = ''; } await changed(); await enter('recent'); }); };
 
 // 指で左右に見わたす。物をさわると、それを撮る
 let drag = null;

@@ -1,6 +1,6 @@
 import { CONFIG, RULES, TAGS, KINDS } from './config.js';
 import { store } from './store.js';
-import { esc, src, toast, run, sheet, ask, chips, picked } from './ui.js';
+import { esc, src, toast, run, sheet, ask, steps, chips, picked } from './ui.js';
 import * as photo from './photo.js';
 import { lock } from './backup.js';
 import { CANDIDATES } from './spot-candidates.js';
@@ -29,16 +29,15 @@ async function care(el) {
   el.innerHTML = `<div class="bar"><p class="count"><b>${list.length}</b> / ${RULES.pins}枚</p><label class="main file">${icon.plus}写真を留める<input type="file" accept="image/*" multiple></label></div><p class="hint">一度に${RULES.pins}枚まで選べます。写真を選ぶ画面で、続けて押してください。</p>
     <ul class="rope">${Array.from({ length: RULES.pins }, (_, i) => { const p = list[i]; return p ? `<li><button data-id="${p.id}" style="--r:${(i * 37 % 9) - 4}deg"><img src="${src(p.thumb)}" alt="留めた写真 ${i + 1}枚目${p.tags.length ? '（' + esc(p.tags.join('、')) + '）' : ''}">${p.edited ? '<em>編集済み</em>' : ''}${p.maybe ? '<em class="m">大会かも</em>' : ''}</button></li>` : '<li class="none"><i></i></li>'; }).join('')}</ul>
     <p class="hint">ここに留まるのは、小さくした写真です。元の写真は、スマホから消さないでね。</p>`;
-  el.querySelector('input').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) run(null, () => addPins(f.map(blob => ({ blob })), list)); };
+  el.querySelector('input').onchange = e => { const i = e.target, f = [...i.files]; if (f.length) run(null, () => addPins(f.map(blob => ({ blob })), list).finally(() => { i.value = ''; })); };
   $$(el, '[data-id]').forEach(b => { b.onclick = () => showPin(list.find(p => p.id === b.dataset.id)); });
 }
 // 写真を留める。一度に10枚まで。空きが足りない分は「何を外す？」と聞いて入れ替える
 async function addPins(items, list) {
   const most = RULES.pins, over = items.length > most, outs = []; let bad = 0; if (over) items = items.slice(0, most);
-  for (const [i, p] of items.entries()) {
-    toast(items.length > 1 ? `${i + 1} / ${items.length}枚目を小さくしています…` : '写真を小さくしています…');
-    try { const b = await photo.open(p.blob); outs.push({ ...await photo.pack(b), was: p.edited }); b.close(); } catch (e) { if (items.length === 1) throw e; bad++; }
-  }
+  const shrink = async p => { outs.push({ ...await photo.packFile(p.blob), was: p.edited }); };
+  if (items.length > 1) { const r = await steps('写真を小さくしています', items, shrink); if (r.stop) return; bad = r.bad; }
+  else { toast('写真を小さくしています…'); await shrink(items[0]); }
   if (!outs.length) throw new Error('選んだ写真は、この端末では開けませんでした。');
   const many = outs.length > 1, room = most - list.length, note = [over && `一度に留められるのは${most}枚までなので、はじめの${most}枚を選びました。`, bad && `${bad}枚は開けませんでした。`, many && '写真を押すと、留めるかどうかを選べます。'].filter(Boolean).join('');
   const v = await sheet(`<h3>${many ? '<b id="many"></b>枚を留める' : 'この写真を留める'}</h3>${note ? `<p>${note}</p>` : ''}${many ? `<div class="grid pick">${outs.map((o, i) => `<label><input type="checkbox" name="in" value="${i}" checked><img src="${src(o.thumb)}" alt="${i + 1}枚目"></label>`).join('')}</div>` : `<img class="big" src="${src(outs[0].blob)}" alt="選んだ写真">`}
@@ -194,12 +193,15 @@ export async function nearest() { return here && (await store.spots()).map(s => 
 const inArea = (a, o) => a > 33.41 && a < 33.74 && o > 130.04 && o < 130.53, far = m => m < 1000 ? Math.round(m / 10) * 10 + 'm' : (m / 1000).toFixed(m < 1e4 ? 1 : 0) + 'km';
 const DIR = ['北', '北東', '東', '南東', '南', '南西', '西', '北西'], tone = k => (KINDS.find(x => x[0] === k) || KINDS.at(-1))[1];
 let kind = null, exact = false; // 選んでいる種類と、here が現在位置かどうか（地図でさわった所なら false）
+const HERE = 'shashinbako.here', used = () => { try { return localStorage.getItem(HERE) === 'yes'; } catch { return false; } }; // 覚えるのは「前に出したことがある」だけ。場所は覚えない
+const remember = () => { try { localStorage.setItem(HERE, 'yes'); } catch { /* 覚えないだけ */ } }, forget = () => { try { localStorage.removeItem(HERE); } catch { /* 同じ */ } };
+const howto = () => sheet(CONFIG.preview ? '<h3>見本では使えません</h3><p>現在位置は、公開サイトの方で出せます。ここでは地図をさわって、場所を選んでください。</p>' : `<h3>現在位置を出すには</h3><h4>iPhoneのSafari</h4><ol><li>アドレスの欄のすぐ横のボタン（「ぁあ」など）を押し、「Webサイトの設定」を開く。見当たらない時は「…」の中にあります</li><li>「位置情報」を「許可」にする。次からは聞かれません</li><li>この画面に戻って、ページを読み込み直す</li></ol><p class="hint">それでも出ない時は、iPhoneの「設定」→「プライバシーとセキュリティ」→「位置情報サービス」を入にし、その中の「SafariのWebサイト」を「使用中のみ」にしてください。</p><h4>Android・パソコン</h4><p>アドレスの左の印を押し、「位置情報」を許可してから読み込み直してください。</p>`);
 async function tower(el) {
   const spots = await store.spots(), kinds = KINDS.filter(([k]) => k && spots.some(s => s.kind === k));
   el.innerHTML = `<p class="sun"></p>
-    <div class="two"><div><div class="kinds" role="group" aria-label="種類"><button data-k="">すべて</button>${kinds.map(([k, c]) => `<button data-k="${k}" style="--k:${c}"><i></i>${k}</button>`).join('')}</div><div id="map"></div><div id="picked" aria-live="polite"></div><p class="hint" id="gps">現在位置は、この端末の中だけで使います。保存も送信もしません。</p></div>
+    <div class="two"><div><div class="kinds" role="group" aria-label="種類"><button data-k="">すべて</button>${kinds.map(([k, c]) => `<button data-k="${k}" style="--k:${c}"><i></i>${k}</button>`).join('')}</div><div id="map"></div><div id="picked" aria-live="polite"></div><p class="hint">現在位置は、この端末の中だけで使います。保存も送信もしません。</p></div>
     <div><div class="bar"><h3 id="near"></h3><button class="sub" data-add>${icon.plus}登録する</button></div><ul class="cards"></ul><button class="sub wide" data-more>もっと見る</button>${OSM}</div></div>`;
-  const q = s => el.querySelector(s), msg = q('#gps'); let most = 12, map, watch = null;
+  const q = s => el.querySelector(s); let most = 12, map, watch = null;
   const list = () => spots.filter(s => !kind || s.kind === kind), sorted = () => here ? list().map(s => ({ ...s, m: metres(...here, s.lat, s.lon) })).sort((a, b) => a.m[0] - b.m[0]) : list();
   const way = s => s.m ? `<div class="way"><svg viewBox="0 0 40 40" style="transform:rotate(${s.m[1]}deg)" aria-hidden="true"><path d="M20 5L31 33L20 27L9 33Z"/></svg><b>${far(s.m[0])}</b><small>${DIR[Math.round(s.m[1] / 45) % 8]}</small></div>` : '';
   const act = s => `${link(`https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lon}`, '行き方を見る')}${s.can ? `<button class="plain" data-edit="${s.id}">直す</button>` : ''}`, tag = s => s.kind ? `<span class="kind" style="--k:${tone(s.kind)}"><i></i>${esc(s.kind)}</span>` : '';
@@ -215,27 +217,37 @@ async function tower(el) {
   const near = () => { fill(); changed(); };
   map = drawMap(q('#map'), list(), {
     onspot: s => card(pick(s.id)),
-    onpick: (a, o) => { if (exact || !inArea(a, o)) return card(); here = [a, o]; map.mark(a, o); card(); near(); },
+    onpick: (a, o) => { if (exact && inArea(...here) || !inArea(a, o)) return card(); if (watch !== null) { navigator.geolocation.clearWatch(watch); watch = null; } exact = false; start(); here = [a, o]; map.mark(a, o); card(); near(); },
     onlocate: b => run(b, () => locate(true)),
   });
   if (here) exact ? map.me(...here, here.wide) : map.mark(...here);
+  // 地図の下の帯。現在位置をまだ出していない時は大きなボタンに、出せない時は理由と直し方にする
+  const say = document.createElement('div'); say.className = 'say'; say.setAttribute('role', 'status'); q('#map').append(say);
+  const tell = (text, btn, fn) => { say.hidden = !text && !btn; say.innerHTML = `${text ? `<span>${text}</span>` : ''}${btn ? `<button type="button" class="${text ? '' : 'big'}">${btn}</button>` : ''}`; if (btn) say.querySelector('button').onclick = fn; };
+  const start = () => tell('', 'いまいる所を表示する', () => locate(true));
+  const trouble = code => code === 1 ? tell('位置情報が許可されていません', '直し方', howto) : tell('いまいる所を調べられませんでした', 'もう一度', () => locate(true));
   // 許可をもらうと、歩いている間も点が付いてくる。この部屋を出たら止める
   function locate(show) {
-    if (!navigator.geolocation) { msg.textContent = 'この端末では位置情報を使えません。地図をさわって、場所を選んでください。'; return; }
-    if (show) msg.textContent = 'いまいる所を調べています…'; if (watch !== null) navigator.geolocation.clearWatch(watch);
+    const geo = navigator.geolocation; if (!geo) return tell('この端末では位置情報を使えません');
+    if (exact && here && show) { map.me(...here, here.wide, inArea(...here)); show = false; } else tell('いまいる所を調べています…');
+    if (watch !== null) geo.clearWatch(watch);
     return new Promise(done => {
-      let first = true, at = null;
-      watch = navigator.geolocation.watchPosition(p => {
-        if (!el.isConnected || !el.closest('dialog')?.open) { if (!first) { navigator.geolocation.clearWatch(watch); return; } }
-        const { latitude: a, longitude: o, accuracy: w } = p.coords; done(); if (!first && document.hidden) return;
-        if (!inArea(a, o)) { msg.textContent = 'いまいる所は、糸島から福岡空港までの範囲の外です。地図をさわって、場所を選んでください。'; navigator.geolocation.clearWatch(watch); return; }
-        here = [a, o]; here.wide = w; exact = true; map.me(a, o, w, first && show); msg.textContent = '現在位置は、この端末の中だけで使います。保存も送信もしません。';
+      let first = true, at = null, fails = 0; const stop = () => { geo.clearWatch(watch); watch = null; };
+      const got = p => {
+        done(); if (!first && (!el.isConnected || !el.closest('dialog')?.open)) return stop(); if (!first && document.hidden) return;
+        const { latitude: a, longitude: o, accuracy: w } = p.coords, inside = inArea(a, o); if (!first && here?.wide && w > here.wide * 3 && w > 200) return; // 急に粗くなった値は使わない
+        here = [a, o]; here.wide = w; exact = true; remember(); map.me(a, o, w, first && show && inside);
+        if (inside) tell(''); else tell(`いまいる所は地図の外です。近い順の一覧は使えます`);
         if (first || metres(...at, a, o)[0] > 40) { at = [a, o]; near(); } first = false;
-      }, e => { done(); if (first) msg.textContent = e.code === 1 ? '位置情報が許可されていません。地図をさわって場所を選べます。使う時は、iPhoneなら「設定」→「アプリ」→「Safari」→「位置情報」を「確認」か「許可」にしてください。' : '位置を調べられませんでした。空の見える所で、もう一度ためしてください。'; navigator.geolocation.clearWatch(watch); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 20000 });
+      };
+      const miss = e => { if (e.code === 1) { stop(); done(); forget(); return trouble(1); } if (first && ++fails >= 2) { done(); trouble(e.code); } };
+      // 建物の中でも早く出るよう、おおまかな位置と細かい位置を同時に頼み、先に来た方から使う
+      geo.getCurrentPosition(p => { if (first) got(p); }, miss, { enableHighAccuracy: false, timeout: 12000, maximumAge: 120000 });
+      watch = geo.watchPosition(got, miss, { enableHighAccuracy: true, timeout: 20000, maximumAge: 10000 });
     });
   }
-  // 前に許した端末では、ボタンを押さなくても現在位置を出す
-  navigator.permissions?.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') locate(!here); }).catch(() => {});
+  // 前に出したことのある端末と、許可が残っている端末では、押さなくても出す
+  start(); if (used()) locate(!here); else navigator.permissions?.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') locate(!here); }).catch(() => {});
   $$(el, '[data-k]').forEach(b => { b.onclick = () => { kind = b.dataset.k || null; most = 12; map.list(list()); card(); fill(); }; });
   q('[data-more]').onclick = () => { most += 20; fill(); };
   el.addEventListener('click', e => { const n = e.target.closest('[data-spot]'), d = e.target.closest('[data-edit]'); if (d) return go('office', 'addspot', spots.find(s => s.id === d.dataset.edit)); if (n) { const s = pick(n.dataset.spot); map.show(spots.find(x => x.id === s.id)); card(s); q('#map').scrollIntoView({ block: 'start', behavior: 'smooth' }); } });
@@ -246,16 +258,18 @@ async function tower(el) {
 /* ==== 最近撮ったもの ==== */
 // この端末の中だけに置く。並ぶのは、写真箱から撮った写真と、自分で選んで入れた写真だけ
 export async function addRecent(files) {
-  let n = 0, bad = 0;
-  for (const f of files) { if (files.length > 1) toast(`${++n} / ${files.length}枚目を入れています…`); try { await recent.add(f); } catch (e) { if (files.length === 1) throw e; bad++; } }
-  if (files.length > 1) toast(bad ? `${files.length - bad}枚を入れました。${bad}枚は開けませんでした。` : `${files.length}枚を入れました。`);
+  if (files.length < 2) { if (files[0]) await recent.add(files[0]); return; }
+  const most = RULES.atOnce, all = files.length, { n, bad, full } = await steps('写真を入れています', files.slice(0, most), recent.add);
+  const note = [bad && `${bad}枚は開けませんでした。`, full?.message].filter(Boolean).join('');
+  if (all > most) return void sheet(`<h3>${n}枚を入れました</h3><p>一度に入れられるのは${most}枚までです。選んだ${all}枚のうち、はじめの${most}枚だけを扱いました。残りは、もう一度選んでください。${note}</p>`);
+  toast(`${n}枚を入れました。${note}`);
 }
 async function recentView(el) {
   const list = await recent.all();
-  el.innerHTML = `<div class="bar"><p class="count"><b>${list.length}</b>枚</p><div class="row">${list.length > 1 ? '<button class="sub" data-many>まとめて留める</button>' : ''}<label class="sub file">カメラ<input type="file" accept="image/*" capture="environment"></label></div></div><label class="main wide file pickall">${icon.plus}スマホの写真から選ぶ（何枚でも）<input type="file" accept="image/*" multiple></label>
+  el.innerHTML = `<div class="bar"><p class="count"><b>${list.length}</b>枚</p><div class="row">${list.length > 1 ? '<button class="sub" data-many>まとめて留める</button>' : ''}<label class="sub file">カメラ<input type="file" accept="image/*" capture="environment"></label></div></div><label class="main wide file pickall">${icon.plus}スマホの写真から選ぶ<input type="file" accept="image/*" multiple></label><p class="hint">一度に${RULES.atOnce}枚まで。たくさん選ぶと、iPhoneが写真を用意するまで少し待つことがあります。</p>
     ${list.length ? `<div class="three">${list.map((p, i) => `<button data-id="${p.id}"><img loading="lazy" src="${src(p.thumb)}" alt="${jpDate(p.at)}の写真 ${i + 1}枚目">${p.edited ? '<em>編集済み</em>' : ''}</button>`).join('')}</div>` : '<div class="empty"><p>まだ写真がありません。スマホの写真から選ぶか、「カメラ」で撮ると、ここに並びます。</p></div>'}
     <p class="hint">ここの写真は、この端末の中だけにあります。写真箱のカメラで撮った写真は、開いて「保存」を押すと、スマホの写真にも残ります。</p>`;
-  $$(el, 'input').forEach(i => { i.onchange = () => run(null, async () => { const f = [...i.files]; i.value = ''; await addRecent(f); await changed(); await go('recent'); }); });
+  $$(el, 'input').forEach(i => { i.onchange = () => run(null, async () => { const f = [...i.files]; if (!f.length) return; try { await addRecent(f); } finally { i.value = ''; } await changed(); await go('recent'); }); });
   // まとめて留める：押した順に選び、下のボタンで留める
   let pick = null; const cells = $$(el, '[data-id]'), bar = document.createElement('div'); bar.className = 'picking'; bar.hidden = true; bar.innerHTML = '<button class="sub">やめる</button><button class="main"></button>'; el.append(bar);
   const [stop, ok] = bar.children, show = () => {

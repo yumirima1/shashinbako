@@ -1,6 +1,6 @@
 // tools/sw.mjs が作る。手で直さない
-const VERSION = 'd6a60394461c', MAPS = 'map-b99fa1ac4a45', FILES = {
- "css/style.css": "966679f8802ea49f3d3ee68b3210b0f423f67b6a0f49465b4e75d5ae8247eb3a",
+const VERSION = 'ef8d857c9fb6', MAPS = 'map-b99fa1ac4a45', FILES = {
+ "css/style.css": "aba58a771a0d967217e834739dc9b0916e2832798b239542893fd0c2b2cd2c6e",
  "img/care.jpg": "b68f2dd5acee2d888ee61b2a254b6ad03fe37c53abe50bd6c99fc62a69311d99",
  "img/contest.jpg": "d8244f859f0160fa930ed5f8acc9bc35f358dd8e3051f770e6d216e5a5730b0f",
  "img/dice.jpg": "692ddd23190fe6b80ed45ae005432ad467aadb18c992f6c8b184c390d87f529b",
@@ -12,15 +12,15 @@ const VERSION = 'd6a60394461c', MAPS = 'map-b99fa1ac4a45', FILES = {
  "img/spot.jpg": "fe53258c197b25a1d72b0395660d473a1aec8e7e80e5b156c97c62ec141c8844",
  "index.html": "7da1527af2b370e8a0d2d80faf245c17bfd56e61a18cf2b9fabbc3a38ddfcdf5",
  "js/backup.js": "b6d8fb48eacedbf757caf6846b3da4eae15931d85850d0970a181093c4a37353",
- "js/config.js": "bb84a85bc0fcd8594e37c3d62f55bef304ca1755dc0ad5fdb1f2e20c938e577c",
+ "js/config.js": "309fbef15322eedb9e4eb96dcefa290cc770259178eec667d0e74df45b391ff2",
  "js/dice.js": "0eea5acb15d59ccad0f35b5d9339acc7b7c261172ef9c466e2be98ed063945b2",
  "js/guide.js": "b1f0b65caee548f217a0f36c61aad3bdf4e110633a25aadc677548deab44df81",
- "js/main.js": "fe1827419eda7a2fc47c2f8acd4e86c8c05f1d1cb1f17e359a14025cdcb209aa",
+ "js/main.js": "6f1f68321571186b1a67f349319fbf0abce9f7cbae872dff010428e6ca9bcfd1",
  "js/map.js": "a8f58155c140df0c872bcd94e19614d4cb3b1f86bccdd97f8d5f93e3304e9ebd",
  "js/moment.js": "fa6fe770f48940d0ed09a4740beab194869bc8ae2af2a4c04d87b17d76091618",
- "js/photo.js": "ce8143f0bc5fcf04a29a2ba9cc0f47e460b6eeb46f5201a23e41984807e4c2a7",
- "js/recent.js": "840432e6f9e0909cc07fc02dec6fa6127be6454cc8ef95320e901fe507e92209",
- "js/rooms.js": "c8723746fe81890f62c88ead62faf31d5754cb4adf28fc95237d1ceab83b00a8",
+ "js/photo.js": "2e98273356b7c785310d054ec28e37e7930caa7a569f2794dafdbd55a27c652d",
+ "js/recent.js": "d2d398b3ab3f332d432b83cf742a8874158bd8c93e668a5d4fdcd6bbc841ef4f",
+ "js/rooms.js": "76d2e367ec4f9d2abf7686cbcc5d221d5297b2b2f4f8088752aca0bdcf44e630",
  "js/spot-candidates.js": "89dd8ca6de264a0562fa1bb3fb027e7680eb76173e6570fbc1b882776169bbed",
  "js/store-remote.js": "b64c14a2a4fe10088fd86f4d2145b5d05a4b30591c5fd3301136b639419bfc20",
  "js/store.js": "a6cc856737acc31084823a91d7a3868b7b94ebdaadff80634652e41192499355",
@@ -32,7 +32,7 @@ const VERSION = 'd6a60394461c', MAPS = 'map-b99fa1ac4a45', FILES = {
  "js/town/tex.js": "12a8c0885c60d02612c29623d21d6662106312ef0971d2a7f352d4dfe006030d",
  "js/town/town.js": "8c8ec1360eef01d555c9182a76f613be3e576f3a8cc0e6357924fbc53e05768a",
  "js/town/view.js": "1b2edfec61478c2aa63321ebd7c1ce63c80dfcf9603ca339271107775b6ccb1b",
- "js/ui.js": "8cd776f3569bb9584df5d95c7147c9d171ecaf5e9cfc6aaa222f0e56ad2c42db",
+ "js/ui.js": "c614096f7a0f6032a07757ff9a6202c46283e4fd762908568a50793b1459f6fa",
  "js/update.js": "6a5876b8108866f0df6cc132ca09dbbc58391ab2b0fbbe3fc6e022076d8c3fe9",
  "js/vendor/three.core.min.js": "61ba0df005b05991361d040d8ff670e1aadfd0ce7aeebd1fdb0725957a8957de",
  "js/vendor/three.module.min.js": "e2b5ee6bccd38fd6d8a2428546b83c5f2426d84b152ef82be8055556e3b40eb6"

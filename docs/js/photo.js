@@ -10,10 +10,23 @@ export async function open(from) {
   try { return await createImageBitmap(blob, { imageOrientation: 'from-image' }); }
   catch { throw new Error('この写真は、この端末では開けませんでした。JPEGかPNGの写真を選んでください。'); }
 }
+// 読み込みが終わらない写真（iCloudから届かない時など）を、待ち続けない
+const within = (p, ms) => { let t; return Promise.race([p, new Promise((_, ng) => { t = setTimeout(() => ng(new Error('写真の読み込みに時間がかかりすぎました。もう一度選んでください。')), ms); })]).finally(() => clearTimeout(t)); };
+// 使い終わった絵の場所をすぐ返す。iPhoneは、ためておける絵の量が少なく、超えると何も描けなくなる
+const free = c => { c.width = c.height = 0; };
+// 何枚も続けて扱う時の開き方。元の大きさのまま広げず、必要な大きさの絵だけを作る
+async function small(file, long) {
+  const img = new Image(), url = URL.createObjectURL(file);
+  try { img.src = url; await within(img.decode(), 20000); const c = fit({ width: img.naturalWidth, height: img.naturalHeight, img }, long); return c; }
+  catch (e) { if (/時間/.test(e.message)) throw e; const b = await within(open(file), 20000); try { return fit(b, long); } finally { b.close(); } }
+  finally { img.removeAttribute('src'); URL.revokeObjectURL(url); }
+}
+export async function thumbOf(file) { const c = await small(file, RULES.thumb); try { return await thumbnail(c); } finally { free(c); } }
+export async function packFile(from) { const c = await small(await load(from), RULES.longSide); try { return await pack(c); } finally { free(c); } }
 function fit(src, long) {
   const s = Math.min(1, long / Math.max(src.width, src.height)), c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(src.width * s)); c.height = Math.max(1, Math.round(src.height * s));
-  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(src, 0, 0, c.width, c.height);
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(src.img || src, 0, 0, c.width, c.height);
   return c;
 }
 const jpeg = (c, q) => new Promise((ok, ng) => c.toBlob(b => b ? ok(b) : ng(new Error('写真を保存できる形にできませんでした。')), 'image/jpeg', q));
@@ -24,10 +37,13 @@ export async function pack(src) {
   for (;;) {
     for (const q of [.86, .78, .7, .6, .5]) { blob = await jpeg(c, q); if (blob.size <= RULES.bytes) break; }
     if (blob.size <= RULES.bytes) break;
-    c = fit(c, Math.max(c.width, c.height) * .85);
+    const next = fit(c, Math.max(c.width, c.height) * .85); free(c); c = next;
   }
-  let thumb; for (const [side, q] of [[RULES.thumb, .74], [RULES.thumb, .55], [360, .5], [280, .4]]) { thumb = await jpeg(fit(c, side), q); if (thumb.size <= RULES.thumbBytes) break; }
-  return { blob, thumb, w: c.width, h: c.height };
+  const out = { blob, thumb: await thumbnail(c), w: c.width, h: c.height }; free(c); return out;
+}
+async function thumbnail(src) {
+  let thumb; for (const [side, q] of [[RULES.thumb, .74], [RULES.thumb, .55], [360, .5], [280, .4]]) { const c = fit(src, side); thumb = await jpeg(c, q); free(c); if (thumb.size <= RULES.thumbBytes) break; }
+  return thumb;
 }
 
 export const FILTERS = {

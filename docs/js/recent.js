@@ -1,4 +1,4 @@
-import { pack, open } from './photo.js';
+import { thumbOf } from './photo.js';
 import { CONFIG } from './config.js';
 
 // 最近撮ったもの。この端末のブラウザの中だけに置き、サーバーへは送らない。
@@ -19,9 +19,9 @@ export async function all() { await ready(); return [...list].sort((a, b) => b.a
 export async function put(blob, thumb, edited = false, at = Date.now()) {
   await ready(); const p = { id: crypto.randomUUID(), at, blob, thumb, edited }; list.push(p);
   try { if (db) try { await write(p); } catch { await write({ ...p, blob: await bytes(blob), thumb: await bytes(thumb) }); } }
-  catch { throw new Error('この端末の空きが足りないため、開いている間だけ並びます。早めに保存してください。'); }
+  catch { throw Object.assign(new Error('この端末の空きが足りないため、開いている間だけ並びます。早めに保存してください。'), { full: true }); }
   return p;
 }
 // 元の大きさのまま置く。一覧には小さい絵を使う
-export async function add(file) { const b = await open(file), { thumb } = await pack(b); b.close(); return put(file, thumb); }
+export async function add(file) { return put(file, await thumbOf(file)); }
 export async function drop(id) { await ready(); list = list.filter(p => p.id !== id); if (db) await req(db.transaction('p', 'readwrite').objectStore('p').delete(id)); }
