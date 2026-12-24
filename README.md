@@ -23,6 +23,7 @@ python3 -m http.server 8000 --directory docs
 |---|---|
 | `js/config.js` | 変えやすい決めごと。未決定の「提案」はここで切り替える |
 | `js/town/kit.js` | 模型の部品と材料。雪が積もる、雨で濡れる、などの質感 |
+| `js/town/snow.js` | 雪の日に屋根や看板へ載せる、厚みのある雪 |
 | `js/town/tex.js` | れんが、木、瓦などの絵を端末の中で作る |
 | `js/town/town.js` | 街の形、看板、街路樹、行事の飾り |
 | `js/town/look.js` | 光、空、天気、ピントとぼけ、映り込み |

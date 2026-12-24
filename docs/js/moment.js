@@ -25,4 +25,5 @@ export async function weather() {
   try { const r = await fetch(CONFIG.weather, { signal: AbortSignal.timeout(6000), referrerPolicy: 'no-referrer', credentials: 'omit' }), c = (await r.json()).current?.weather_code; if (r.ok && Number.isInteger(c)) sky = kind(c); } catch { /* つながらない日は、そのまま */ }
   return sky;
 }
-export const now = () => ({ season: seasonOf(), time: timeOf(), sky, event: eventOf() });
+// 冬（12月から2月）の雨は、街では雪にする
+export const now = () => { const season = seasonOf(); return { season, time: timeOf(), sky: season === 'fuyu' && sky === 'ame' ? 'yuki' : sky, event: eventOf() }; };

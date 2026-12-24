@@ -1,6 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { Kit, MATS, U } from './kit.js';
 import { rnd, reseed, halo } from './tex.js';
+import { snowfall } from './snow.js';
 
 // 街の並び。x は左右、z は手前と奥。建物の正面は z = 0
 export const PLACES = {
@@ -236,10 +237,11 @@ export class Town {
   }
 
   back() {
+    this.roofs = [];
     reseed(77); const k = new Kit(), walls = ['#a9977c', '#7f8a88', '#9a6a55', '#b8ab95', '#74706e', '#8f7a63'], roofs = ['#4b5560', '#6b3d33', '#3f4a4a', '#5a4a44'];
     for (let r = 0; r < 2; r++) for (let i = 0; i < 9; i++) {
       const w = 2.6 + rnd() * 1.6, h = 2.4 + rnd() * 2.2 + r * 1.5, d = 2.6, x = -11 + i * 3.7 + rnd() * .8 + r * 1.6, z = -7 - r * 4.4 - rnd(), y = r * .7, c = walls[rnd() * 6 | 0];
-      k.box(rnd() < .3 ? 'brick' : 'plaster', w, h + y, d, x, 0, z, c); if (rnd() < .7) k.gable(w, d, .9 + rnd() * .5, x, h + y, z, roofs[rnd() * 4 | 0], c); else { k.box('stone', w + .2, .16, d + .2, x, h + y, z, '#8d857a'); k.box('plaster', .9, .6, .9, x, h + y + .16, z, c); }
+      k.box(rnd() < .3 ? 'brick' : 'plaster', w, h + y, d, x, 0, z, c); if (rnd() < .7) { const rise = .9 + rnd() * .5; this.roofs.push({ w, d, h: rise, x, y: h + y, z }); k.gable(w, d, rise, x, h + y, z, roofs[rnd() * 4 | 0], c); } else { this.roofs.push({ flat: true, w: w + .2, d: d + .2, x, y: h + y + .16, z }); k.box('stone', w + .2, .16, d + .2, x, h + y, z, '#8d857a'); k.box('plaster', .9, .6, .9, x, h + y + .16, z, c); }
       for (let f = 0; f < 2 + r; f++) for (let j = 0; j < 2; j++) k.window(.56, .72, x - w / 4 + j * w / 2, y + 1 + f * 1.35, z + d / 2, { lamp: rnd() < .55 ? ['#ffb866', '#ffd9a0', '#ff9f5a', '#dfe8e0'][rnd() * 4 | 0] : null, kind: rnd() * 6 | 0, frame: '#4a4038', sill: null });
     }
     this.put(k);
@@ -278,9 +280,12 @@ export class Town {
     this.litter = new T.InstancedMesh(new T.CircleGeometry(.05, 5).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ roughness: .8, side: T.DoubleSide }), 420); this.litter.receiveShadow = true; this.litter.frustumCulled = false; this.root.add(this.litter);
   }
   season(name, sky) {
+    // 雪の日は、厚みのある雪を載せる
+    const snow = sky === 'yuki'; if (snow && !this.snow) this.root.add(this.snow = snowfall(this, PLACES)); if (this.snow) this.snow.visible = snow; this.dieShadow.position.y = snow ? .75 : .665;
     reseed(13); const C = { haru: ['#f0bcc6', '#f7d3d8', '#e59fb0', '#fae6e6'], natsu: ['#3f6b45', '#567f4c', '#2f5a41', '#6f9455'], aki: ['#d08a2c', '#b9552c', '#dcab45', '#8d3d28'], fuyu: ['#6d6a58'] }[name], m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), c = new T.Color(); let n = 0;
     const per = { haru: 17, natsu: 19, aki: 14, fuyu: 0 }[name], put = (x, y, z, s, col) => { if (n >= 5200) return; m.compose(new T.Vector3(x, y, z), q.setFromEuler(e.set(rnd() * 6, rnd() * 6, rnd() * 6)), new T.Vector3(s, s * (.6 + rnd() * .3), s)); this.leaves.setMatrixAt(n, m); this.leaves.setColorAt(n++, c.set(col).offsetHSL(0, 0, (rnd() - .5) * .07)); };
     for (const t of this.tips) for (let i = 0; i < per; i++) put(t.x + (rnd() - .5) * .95, t.y + (rnd() - .45) * .7, t.z + (rnd() - .5) * .95, .05 + rnd() * .075, C[rnd() * C.length | 0]);
+    if (snow && !per) for (const t of this.tips) for (let i = 0; i < 2; i++) put(t.x + (rnd() - .5) * .16, t.y + .02 + rnd() * .04, t.z + (rnd() - .5) * .16, .05 + rnd() * .05, '#eef2fb'); // 枝先の雪
     const F = { haru: ['#e8c23f', '#e07a8c', '#f4efe4'], natsu: ['#d8582f', '#e8b03c', '#f4efe4'], aki: ['#8d4a86', '#c9702e', '#e2c8d8'], fuyu: ['#b0304a', '#f0e8dc', '#d86a86'] }[name];
     for (const [x, y, z, s] of this.pots) { for (let i = 0; i < 16; i++) { const a = rnd() * 6.28, r = rnd() * .17 * s; put(x + Math.cos(a) * r, y + rnd() * .17 * s, z + Math.sin(a) * r, .06 * s, i % 3 ? '#4a6846' : '#3c583f'); } for (let i = 0; i < 9; i++) { const a = rnd() * 6.28, r = rnd() * .18 * s; put(x + Math.cos(a) * r, y + (.13 + rnd() * .1) * s, z + Math.sin(a) * r, .04 * s, F[rnd() * 3 | 0]); } }
     for (let i = 0; i < 120; i++) put(5 + (i % 60) * .09, 1.05 + rnd() * .16, -1.55 + rnd() * .1, .09, name === 'aki' ? '#7a6a3c' : name === 'fuyu' ? '#4c5a48' : '#4a6f48'); // 塀の上の生け垣

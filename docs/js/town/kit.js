@@ -26,7 +26,9 @@ function patch(m, extra = {}) {
       ${extra.color || ''}
       diffuseColor.rgb *= mix(1., .58, uWet * (.35 + .65 * upF));
       float sn = uSnow * smoothstep(.25, .5, upF + (n2(vW.xz * 5.) - .5) * .5) * ${extra.nosnow ? '0.' : '1.'};
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .97), sn);`)
+      ${extra.snow || ''}
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .97) * (.93 + .07 * n2(vW.xz * 1.7)), sn);`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef USE_NORMALMAP_TANGENTSPACE\nnormal = normalize(mix(normal, nonPerturbedNormal, sn * .8));\n#endif')
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor = mix(roughnessFactor, .28, uWet * (.25 + .6 * upF)); roughnessFactor = mix(roughnessFactor, .9, sn);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${extra.glow || ''}`)
@@ -47,7 +49,7 @@ export function makeMaterials() {
   // 電球など、いつも光って見える物
   MATS.bulb = patch(new T.MeshStandardMaterial({ roughness: .5, vertexColors: true }), { nosnow: true, flat: true, key: 'bulb', glow: 'totalEmissiveRadiance += vColor.rgb * uLit * 3.;' });
   const g = name => { const t = TEX[name]() , m = new T.MeshStandardMaterial({ map: t.map, normalMap: t.normal, roughness: .93, vertexColors: true }); m.userData.s = 1 / t.repeat;
-    return MATS[name + 'G'] = patch(m, { key: 'ground', head: 'uniform sampler2D uRefl; uniform mat4 uReflM; uniform float uReflOn;', out: `
+    return MATS[name + 'G'] = patch(m, { key: 'ground', snow: 'float rut = min(min(abs(vW.z - 3.75), abs(vW.z - 4.75)), min(abs(vW.z - 5.75), abs(vW.z - 6.75))) + (n2(vW.xz * vec2(.6, 3.)) - .5) * .16; sn *= 1. - .5 * smoothstep(.2, .1, rut) * step(vW.y, .05);', head: 'uniform sampler2D uRefl; uniform mat4 uReflM; uniform float uReflOn;', out: `
       if (uReflOn > .5) {
         float pud = smoothstep(.42, .62, n2(vW.xz * .55 + 3.) * .7 + n2(vW.xz * 2.1) * .3);
         vec3 nn = (normal - normalize(vNormal)) * (1. - pud * .8);

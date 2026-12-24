@@ -1,5 +1,5 @@
 // tools/sw.mjs が作る。手で直さない
-const VERSION = '72391491b86f', MAPS = 'map-b99fa1ac4a45', FILES = {
+const VERSION = '7b09f59fa845', MAPS = 'map-b99fa1ac4a45', FILES = {
  "css/style.css": "b0c2e5c9880b3a4af7108f1344410c6e58e548ee4501f0a0f8ef03f0e326e5b5",
  "img/care.jpg": "b68f2dd5acee2d888ee61b2a254b6ad03fe37c53abe50bd6c99fc62a69311d99",
  "img/contest.jpg": "d8244f859f0160fa930ed5f8acc9bc35f358dd8e3051f770e6d216e5a5730b0f",
@@ -19,7 +19,7 @@ const VERSION = '72391491b86f', MAPS = 'map-b99fa1ac4a45', FILES = {
  "js/guide.js": "b1f0b65caee548f217a0f36c61aad3bdf4e110633a25aadc677548deab44df81",
  "js/main.js": "538729c8bd5d65adfae80fbed2ec72c8c4c3dff336431ab777b7d4c8c8fe3935",
  "js/map.js": "6700136f78615ef81c0866c020aa51b29dc506904f50703be48ef672f786a8bc",
- "js/moment.js": "fa6fe770f48940d0ed09a4740beab194869bc8ae2af2a4c04d87b17d76091618",
+ "js/moment.js": "ae0f0f95975161d8a2d99ac9e0b0cd256bb0251e0fb48b2a8df63054e190fd04",
  "js/photo.js": "2e98273356b7c785310d054ec28e37e7930caa7a569f2794dafdbd55a27c652d",
  "js/recent.js": "d2d398b3ab3f332d432b83cf742a8874158bd8c93e668a5d4fdcd6bbc841ef4f",
  "js/rooms.js": "acef17d8e4f2778c902b1f9ba0610577f11808dc8a88a56845223ed5a536c464",
@@ -28,10 +28,11 @@ const VERSION = '72391491b86f', MAPS = 'map-b99fa1ac4a45', FILES = {
  "js/themes.js": "1a934c84ab1d5bafe758f175ff8369f0e03040e93a38237b5773dcb3b604beff",
  "js/tilt.js": "f184ee02f58a168f8fd7fa1e3924c60baa11e428ab7b2c343be31056cdd2cfd5",
  "js/time.js": "543f768d3bb363753cd25a067d1a35239d5d7a06932ee3ad24d221479a44845e",
- "js/town/kit.js": "9ebcd71e754c67ec9930855b6ba835bf2dc7746ffb7d811748f20467807efb0c",
+ "js/town/kit.js": "a57372e9eb9a54a5e89e9ad234d0e247a20f5e4bd2c82d917d39c917dd89c6b2",
  "js/town/look.js": "5600de88c6dbe214abba0dc1c4c87f4d66c42b978a28b7fb8510c99f6f6568e0",
+ "js/town/snow.js": "28315068878df7d89569a44945f3bb18956f887d28be111a5e01c136760e58e4",
  "js/town/tex.js": "12a8c0885c60d02612c29623d21d6662106312ef0971d2a7f352d4dfe006030d",
- "js/town/town.js": "8c8ec1360eef01d555c9182a76f613be3e576f3a8cc0e6357924fbc53e05768a",
+ "js/town/town.js": "47f8f48fc5349fa507b39721bc86424c57e06fd47a4c30fd02365108e949fe5c",
  "js/town/view.js": "1b2edfec61478c2aa63321ebd7c1ce63c80dfcf9603ca339271107775b6ccb1b",
  "js/ui.js": "c614096f7a0f6032a07757ff9a6202c46283e4fd762908568a50793b1459f6fa",
  "js/update.js": "6a5876b8108866f0df6cc132ca09dbbc58391ab2b0fbbe3fc6e022076d8c3fe9",
