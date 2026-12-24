@@ -36,7 +36,7 @@ export const addNote = (id, words) => call('addNote', { id, words }), delNote = 
 export const report = (id, why) => call('report', { id, why });
 
 export const contests = () => call('contests'), saveContest = c => call('saveContest', c), delContest = id => call('delContest', { id }), stamp = (id, on) => call('stamp', { id, on });
-export const spots = () => call('spots'), saveSpot = s => call('saveSpot', s), delSpot = id => call('delSpot', { id });
+export const spots = () => call('spots'), saveSpot = s => call('saveSpot', s), delSpot = id => call('delSpot', { id }), want = (id, on) => call('want', { id, on });
 
 export const members = () => call('members'), setMember = (id, ch) => call('setMember', { id, ...ch }), setClub = club => call('setClub', { club });
 export const reports = async () => (await call('reports')).map(r => ({ ...r, photo: pic(r.photo) })), closeReport = id => call('closeReport', { id });

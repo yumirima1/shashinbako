@@ -34,14 +34,15 @@ python3 -m http.server 8000 --directory docs
 | `js/dice.js` | サイコロ |
 | `js/themes.js` | サイコロのお題と、毎週のお題（サーバーも同じものを使う） |
 | `js/rooms.js` | 機能ごとの画面 |
-| `js/ui.js` | 下から出る紙、知らせ、札などの部品 |
+| `js/ui.js` | 下から出る紙、知らせ、タグなどの部品 |
 | `js/photo.js` | 写真を小さくする、編集する、スマホに保存する（端末の中だけで処理） |
 | `js/map.js` | 地図。`map/` のデータを読んで画面で描く。よその配信元には取りに行かない |
 | `map/` | 地図のデータ（`tools/map.py` で作る）。道路、水、緑、名前は © OpenStreetMap contributors（ODbL）、建物はほかに Microsoft ML Buildings（ODbL）と doi:10.5281/zenodo.8174931（CC BY 4.0）。Overture Maps 2026-12-16 版から |
 | `js/spots.js` | 写真スポット321か所。見本で使い、本番には同じものをデータベースに入れてある |
 | `js/guide.js` | 初めての人への案内 |
 | `js/update.js` `sw.js` | 更新の食い違いを防ぐ。新しい版のファイルが全部そろってから、次に開いた時に切り替える |
-| `js/spot-candidates.js` | スポットの候補68か所。© OpenStreetMap contributors（ODbL） |
+| `js/calendar.js` | 大会の締切をカレンダーに入れる形（サーバーと見本で使う） |
+| `js/exhibition.js` | 季節の写真展の画面 |
 | `js/time.js` | 日本時間の週と締切、季節の箱、日の入り |
 | `js/backup.js` | 控えの暗号化と復元 |
 | `js/store.js` | 見本か本番かで、データの置き場所を選ぶ |
@@ -85,7 +86,7 @@ python3 -m http.server 8000 --directory docs
 
 ## 続けていく時
 
-- Supabase の無料プランは、7日ほどほとんど使われないと止められることがある。その時は Supabase の管理画面から再開する。
+- Supabase の無料プランは、7日ほどほとんど使われないと止められることがある。`supabase/awake.sql` を一度流しておくと、サーバーが4時間ごとに自分で今週のお題を読み、休み中も使われている状態を保つ。必ず防げるとは書かれていないので、止まる前に届く Supabase のメールには気をつける。止まった時は管理画面から再開する。
 - 無料プランでは Supabase 側の控えをダウンロードできない。係が管理棟から月に1度ほど控えを取り、控えと鍵を別々の場所に置く。
 - 控えから戻す時は、空のプロジェクトで手順1から3まで進めてから `tools/restore.mjs` を使う（使い方はファイルの先頭）。その後、手順6を前と同じニックネームで行う。全員が「再設定」で合言葉を決め直す。
 

@@ -143,16 +143,17 @@ export async function delContest(cid) { const c = S.contests.find(x => x.id === 
 export async function stamp(cid, on) { const m = user(); S.stamps = S.stamps.filter(s => !(s.contest === cid && s.by === m.id)); if (on) S.stamps.push({ contest: cid, by: m.id, at: Date.now() }); await save(); }
 
 /* ---- 灯台 ---- */
-export async function spots() { const m = member(S.me); return S.spots.map(s => ({ ...s, can: !!m && (s.by === m.id || m.staff) })); }
+export async function spots() { const m = member(S.me); return S.spots.map(s => ({ ...s, can: !!m && (s.by === m.id || m.staff), want: !!m && !!S.wants?.some(w => w.spot === s.id && w.by === m.id) })); }
+export async function want(sid, on) { const m = user(); if (on && !S.spots.some(s => s.id === sid)) no('スポットが見つかりません。'); S.wants = (S.wants || []).filter(w => !(w.spot === sid && w.by === m.id)); if (on) S.wants.push({ spot: sid, by: m.id, at: Date.now() }); await save(); }
 export async function saveSpot(s) {
   const m = user(); if (!(s.lat > 33.41 && s.lat < 33.74 && s.lon > 130.04 && s.lon < 130.53)) no('地図の中から、場所を選んでください。');
   const v = { name: text(s.name, 30, '名前'), note: text(s.note, 80, 'ひとこと', false), kind: KINDS.some(k => k[0] === s.kind) ? s.kind : '', lat: +s.lat.toFixed(5), lon: +s.lon.toFixed(5) };
   if (s.id) { const o = S.spots.find(x => x.id === s.id); if (!o) no('スポットが見つかりません。'); owns(o.by); Object.assign(o, v); await save('スポットを直した'); }
   else { S.spots.push({ id: id(), by: m.id, ...v }); await save('スポットを登録した'); }
 }
-export async function delSpot(sid) { const s = S.spots.find(x => x.id === sid); if (!s) return; owns(s.by); S.spots = S.spots.filter(x => x.id !== sid); await save('スポットを消した'); }
+export async function delSpot(sid) { const s = S.spots.find(x => x.id === sid); if (!s) return; owns(s.by); S.spots = S.spots.filter(x => x.id !== sid); S.wants = (S.wants || []).filter(w => w.spot !== sid); await save('スポットを消した'); }
 
-/* ---- 係の引き出し ---- */
+/* ---- 係の画面 ---- */
 export const members = async () => { staff(); return S.members.map(pub); };
 export async function setMember(mid, ch) {
   staff(); const m = member(mid); if (!m) no('部員が見つかりません。');
@@ -166,4 +167,4 @@ export async function reports() { staff(); const all = await shared(); return S.
 export async function closeReport(rid) { staff(); const r = S.reports.find(x => x.id === rid); if (r) r.done = true; await save('知らせに対応した'); }
 export const log = async () => { staff(); return S.log.slice(0, 60).map(l => ({ ...l, nick: l.who ? nickOf(l.who) : '見本' })); };
 // 控えに入れるのは、記録と共有写真だけ。留めた写真と合言葉のハッシュは入れない
-export async function backup() { staff(); await save('控えをダウンロードした'); const { shared, notes, contests, stamps, spots, reports, log, themes, weeks } = S; return { at: Date.now(), members: S.members.map(pub), shared, notes, contests, stamps, spots, reports, log, themes, weeks }; }
+export async function backup() { staff(); await save('控えをダウンロードした'); const { shared, notes, contests, stamps, spots, reports, log, themes, weeks, wants = [] } = S; return { at: Date.now(), members: S.members.map(pub), shared, notes, contests, stamps, spots, reports, log, themes, weeks, wants }; }

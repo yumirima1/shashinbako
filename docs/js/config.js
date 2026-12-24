@@ -23,7 +23,7 @@ export const TAGS = ['花', '風景', '空', '海', '街', '人', 'いきもの'
 // 街の並び。左から順に、撮る物と、開く機能
 export const BUILDINGS = [
   { id: 'spot', name: '灯台', role: 'スポット', color: '#8fc0c8', line: '近くの写真スポットを探す' },
-  { id: 'care', name: '写真店', role: '整理', color: '#e09a78', line: '留めた写真を、整理して編集する' },
+  { id: 'care', name: '写真店', role: '整理', color: '#e09a78', line: 'お気に入りを10枚まで留めて、編集する' },
   { id: 'dice', name: 'サイコロ', role: 'サイコロ', color: '#e9dcc0', line: '次に曲がる方向と、お題を決める' },
   { id: 'share', name: 'アパート', role: '共有', color: '#edbd6c', line: 'みんなの写真を見る、週に1枚載せる' },
   { id: 'contest', name: '掲示板', role: '大会', color: '#b9c08a', line: '大会の締切を見る、登録する' },

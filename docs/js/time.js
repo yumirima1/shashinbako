@@ -10,11 +10,16 @@ export const jpDate = v => { const [y, m, d] = (typeof v === 'string' ? v : toda
 // 12〜2月は、年をまたいで一つの冬
 export function seasonBox(ms) {
   const [y, m] = today(ms).split('-').map(Number), i = m === 12 || m < 3 ? 3 : Math.floor((m - 3) / 3);
-  return { key: `${m < 3 ? y - 1 : y}-${i}`, name: `${m < 3 ? y - 1 : y}年 ${'春夏秋冬'[i]}の箱`, season: ['haru', 'natsu', 'aki', 'fuyu'][i] };
+  return { key: `${m < 3 ? y - 1 : y}-${i}`, name: `${m < 3 ? y - 1 : y}年 ${'春夏秋冬'[i]}の箱`, title: `${m < 3 ? y - 1 : y}年 ${'春夏秋冬'[i]}の写真展`, season: ['haru', 'natsu', 'aki', 'fuyu'][i] };
 }
 
 // 日の入りと日の出（NOAAの近似式。誤差は1〜2分ほど）
 export const sunset = (lat, lon, now) => sun(lat, lon, -1, now), sunrise = (lat, lon, now) => sun(lat, lon, 1, now);
+// 次に来るのが日の入りか日の出か。日が沈んだ後は、次の朝の日の出までを数える
+export function nextSun(lat, lon, now = Date.now()) {
+  const rise = sunrise(lat, lon, now), set = sunset(lat, lon, now), up = now < rise || now >= set, at = now < rise ? rise : now < set ? set : sunrise(lat, lon, now + DAY), m = Math.max(1, Math.round((at - now) / 6e4));
+  return { up, at, label: up ? '日の出まで' : '日没まで', left: `${m >= 60 ? Math.floor(m / 60) + '時間' : ''}${m % 60 || m < 60 ? m % 60 + '分' : ''}` };
+}
 function sun(lat, lon, side, now = Date.now()) {
   const r = Math.PI / 180, d0 = day(now), y0 = Date.UTC(new Date(now + JST).getUTCFullYear(), 0, 1) / DAY;
   const g = 2 * Math.PI / 365.25 * (d0 - y0 + .25);

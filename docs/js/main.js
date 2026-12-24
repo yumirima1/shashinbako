@@ -35,7 +35,7 @@ async function go(id, page, data) {
   await run(null, () => ROOMS[id](box, page, data));
   if (n !== seq) return; // 途中で別の部屋へ移った
   if (d.dataset.id !== id) hero(id);
-  d.style.setProperty('--c', b.color); d.dataset.id = id; $('room-role').textContent = b.role; $('room-name').textContent = b.name; $('room-name').hidden = b.name === b.role;
+  d.style.setProperty('--c', b.color); d.dataset.id = id; const t = box.dataset.title; $('room-role').textContent = t || b.role; $('room-name').textContent = b.name; $('room-name').hidden = !t && b.name === b.role; $('room').classList.toggle('sub-page', !!t);
   $('room-body').replaceChildren(box); d.scrollTop = y; d.dataset.at = id + (page || '');
 }
 // 部屋の頭に置く写真。いま撮った1枚か、用意した絵

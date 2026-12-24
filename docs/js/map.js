@@ -45,6 +45,8 @@ const FONT = '"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif', col
 
 let kept = null; // 前に見ていた所。部屋を移っても、続きから見られる
 /* onpick：地図をさわった所、onspot：スポットをさわった時、onlocate：現在地のボタン */
+// 「行きたい」の印。ピンの右上に小さな星を付ける
+function star(P) { P.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? 2.9 : 6.6; P.lineTo(7 + Math.cos(a) * r, -21 + Math.sin(a) * r); } P.closePath(); P.fillStyle = '#ffd766'; P.fill(); P.strokeStyle = '#141318'; P.lineWidth = 1.2; P.stroke(); }
 export function drawMap(host, spots, { onpick, onspot, onlocate, at } = {}) {
   host.className = 'map';
   host.innerHTML = `<div class="view" tabindex="0" role="application" aria-label="写真スポットの地図。矢印キーで動かし、プラスとマイナスで大きさを変えます"><canvas class="ground"></canvas><canvas class="top"></canvas></div>
@@ -95,7 +97,7 @@ export function drawMap(host, spots, { onpick, onspot, onlocate, at } = {}) {
     for (const e of [...groups].sort((a, b) => a.y - b.y || 0).sort((a, b) => (a.l[0] === on) - (b.l[0] === on))) {
       const x = e.px = X(e.x), y = e.py = Y(e.y); if (x < -30 || y < -30 || x > w + 30 || y > h + 40) continue; const s = e.l[0], n = e.l.length;
       if (n > 1) { const r = 12 + Math.min(8, n / 3); P.beginPath(); P.arc(x, y, r, 0, 7); P.fillStyle = 'rgba(20,19,24,.9)'; P.fill(); P.lineWidth = 2; let a = -Math.PI / 2; for (const [kd, c] of KINDS) { const q = e.l.filter(o => (o.kind || '') === kd).length / n; if (!q) continue; P.strokeStyle = c; P.beginPath(); P.arc(x, y, r, a, a += q * 2 * Math.PI); P.stroke(); } P.fillStyle = '#f4eddf'; P.font = `700 13px ${FONT}`; P.fillText(n, x, y + .5); continue; }
-      const q = s === on ? 1.45 : 1; P.save(); P.translate(x, y); P.scale(q, q); P.beginPath(); P.moveTo(0, 0); P.bezierCurveTo(-3, -6, -8, -8, -8, -14); P.arc(0, -14, 8, Math.PI, 0); P.bezierCurveTo(8, -8, 3, -6, 0, 0); P.fillStyle = color(s.kind); P.fill(); P.strokeStyle = '#141318'; P.lineWidth = 1.5; P.stroke(); P.beginPath(); P.arc(0, -14, 3, 0, 7); P.fillStyle = '#141318'; P.fill(); P.restore();
+      const q = s === on ? 1.45 : 1; P.save(); P.translate(x, y); P.scale(q, q); P.beginPath(); P.moveTo(0, 0); P.bezierCurveTo(-3, -6, -8, -8, -8, -14); P.arc(0, -14, 8, Math.PI, 0); P.bezierCurveTo(8, -8, 3, -6, 0, 0); P.fillStyle = color(s.kind); P.fill(); P.strokeStyle = '#141318'; P.lineWidth = 1.5; P.stroke(); P.beginPath(); P.arc(0, -14, 3, 0, 7); P.fillStyle = '#141318'; P.fill(); if (s.want) star(P); P.restore();
       const tw = s.name.length * 6.2 + 4, t = [x - tw, y + 2, x + tw, y + 18], over = put.some(o => o[0] < t[2] && o[2] > t[0] && o[1] < t[3] && o[3] > t[1]);
       if (s === on || cam.z >= 15 && !over) { put.push(t); P.font = `700 12px ${FONT}`; P.lineWidth = 3.5; P.lineJoin = 'round'; P.strokeStyle = '#141318'; P.strokeText(s.name, x, y + 10); P.fillStyle = color(s.kind); P.fillText(s.name, x, y + 10); }
     }

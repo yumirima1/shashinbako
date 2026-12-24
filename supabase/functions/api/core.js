@@ -1,5 +1,6 @@
 import { clean } from './jpeg.js';
 import { prepared } from '../../../docs/js/themes.js';
+import { ics } from '../../../docs/js/calendar.js';
 
 // 写真箱のサーバー側。誰が何をできるか、枚数の上限、写真の情報の取り除きは、すべてここで判定する。
 // 画面からの申告（部員の番号など）は信じず、ログインの印から部員を決める。
@@ -151,7 +152,7 @@ export function makeApi({ sql, storage, pepper, origin, setupKey, argon }) {
       const m = user(q); if (!['keep', 'delete'].includes(photos)) no('共有した写真を残すか消すかを選んでください。');
       await sql.begin(async t => {
         await t`update hako.members set active = false where id = ${m.id}`;
-        await t`delete from hako.themes where member = ${m.id}`; const gone = await t`delete from hako.pins where member = ${m.id} returning path, thumb_path`; if (photos === 'delete') gone.push(...await t`delete from hako.shared where member = ${m.id} returning path, thumb_path`);
+        await t`delete from hako.themes where member = ${m.id}`; await t`delete from hako.wants where member = ${m.id}`; const gone = await t`delete from hako.pins where member = ${m.id} returning path, thumb_path`; if (photos === 'delete') gone.push(...await t`delete from hako.shared where member = ${m.id} returning path, thumb_path`);
         await toss(t, gone.flatMap(r => [r.path, r.thumb_path])); await t`delete from hako.devices where member = ${m.id}`; await note(t, m.id, photos === 'delete' ? '写真箱をやめた（共有写真も消した）' : '写真箱をやめた（共有写真は残した）');
       }); q.give = '';
     },
@@ -244,7 +245,8 @@ export function makeApi({ sql, storage, pepper, origin, setupKey, argon }) {
     async stamp(q, { id: c, on }) { const m = user(q); if (!on) await sql`delete from hako.stamps where contest = ${id(c)} and member = ${m.id}`; else if (!(await sql`insert into hako.stamps (contest, member) select id, ${m.id} from hako.contests where id = ${id(c)} on conflict (contest, member) do update set at = hako.stamps.at returning 1`).length) no('大会が見つかりません。'); },
 
     /* ---- 背伸びする塔。現在位置は送られてこない ---- */
-    async spots(q) { const m = q.me; return (await sql`select * from hako.spots order by name`).map(s => ({ id: s.id, name: s.name, note: s.note, kind: s.kind, lat: s.lat, lon: s.lon, can: !!m && (s.member === m.id || m.staff) })); },
+    async spots(q) { const m = q.me; return (await sql`select s.*, w.at wanted from hako.spots s left join hako.wants w on w.spot = s.id and w.member = ${m?.id ?? null} order by name`).map(s => ({ id: s.id, name: s.name, note: s.note, kind: s.kind, lat: s.lat, lon: s.lon, can: !!m && (s.member === m.id || m.staff), want: !!s.wanted })); },
+    async want(q, { id: s, on }) { const m = user(q); if (!on) await sql`delete from hako.wants where spot = ${id(s)} and member = ${m.id}`; else if (!(await sql`insert into hako.wants (spot, member) select id, ${m.id} from hako.spots where id = ${id(s)} on conflict (spot, member) do update set at = hako.wants.at returning 1`).length) no('スポットが見つかりません。'); },
     async saveSpot(q, s) {
       const m = user(q); if (!(typeof s.lat === 'number' && typeof s.lon === 'number' && s.lat > 33.41 && s.lat < 33.74 && s.lon > 130.04 && s.lon < 130.53)) no('地図の中から、場所を選んでください。');
       const v = [text(s.name, 30, '名前'), text(s.note, 80, 'ひとこと', false), +s.lat.toFixed(5), +s.lon.toFixed(5), KINDS.includes(s.kind) ? s.kind : ''];
@@ -255,7 +257,7 @@ export function makeApi({ sql, storage, pepper, origin, setupKey, argon }) {
     },
     async delSpot(q, { id: s }) { const [o] = await sql`select member from hako.spots where id = ${id(s)}`; if (!o) return; const m = owns(q, o.member); await sql.begin(async t => { await t`delete from hako.spots where id = ${s}`; await note(t, m.id, 'スポットを消した'); }); },
 
-    /* ---- 係の引き出し ---- */
+    /* ---- 係の画面 ---- */
     async members(q) { staff(q); return (await sql`select * from hako.members order by created_at`).map(pub); },
     async setMember(q, { id: x, ...ch }) {
       const me = staff(q), k = ['staff', 'active', 'reset'].filter(k => typeof ch[k] === 'boolean'); if (k.length !== 1) no('変えることを1つ選んでください。');
@@ -272,9 +274,9 @@ export function makeApi({ sql, storage, pepper, origin, setupKey, argon }) {
     // 控え。留めた写真と合言葉のハッシュは入れない。暗号化は係の端末で行い、鍵はサーバーに送らない
     async backup(q) {
       const me = staff(q); await note(sql, me.id, '控えをダウンロードした');
-      const [members, shared, notes, contests, stamps, spots, reports, log, themes, weeks] = await Promise.all([sql`select id, nick, staff, active, created_at from hako.members`, sql`select * from hako.shared order by shared_at`, sql`select * from hako.notes`, sql`select id, member, name, ends::text, theme, url, tags from hako.contests`, sql`select * from hako.stamps`, sql`select * from hako.spots`, sql`select * from hako.reports`, sql`select at, member, what from hako.log order by id`, sql`select * from hako.themes`, sql`select week::text, words, member from hako.weeks`]);
+      const [members, shared, notes, contests, stamps, spots, reports, log, themes, weeks, wants] = await Promise.all([sql`select id, nick, staff, active, created_at from hako.members`, sql`select * from hako.shared order by shared_at`, sql`select * from hako.notes`, sql`select id, member, name, ends::text, theme, url, tags from hako.contests`, sql`select * from hako.stamps`, sql`select * from hako.spots`, sql`select * from hako.reports`, sql`select at, member, what from hako.log order by id`, sql`select * from hako.themes`, sql`select week::text, words, member from hako.weeks`, sql`select * from hako.wants`]);
       const L = await links(shared.flatMap(r => [r.path, r.thumb_path]), 3600);
-      return { v: 2, at: Date.now(), members, shared: shared.map(({ path, thumb_path, week, ...r }) => ({ ...r, week: undefined, url: L.get(path), thumbUrl: L.get(thumb_path) })), notes, contests, stamps, spots, reports, log, themes, weeks };
+      return { v: 2, at: Date.now(), members, shared: shared.map(({ path, thumb_path, week, ...r }) => ({ ...r, week: undefined, url: L.get(path), thumbUrl: L.get(thumb_path) })), notes, contests, stamps, spots, reports, log, themes, weeks, wants };
     },
   };
 
@@ -282,9 +284,15 @@ export function makeApi({ sql, storage, pepper, origin, setupKey, argon }) {
   const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': origin, vary: 'origin' } });
   return async req => {
     try {
+      const at = new URL(req.url);
+      // 大会の締切をカレンダーに入れるための予定。だれでも見られる大会の情報だけを、読むだけで返す
+      if (req.method === 'GET' && at.pathname.split('/').pop() === 'calendar') {
+        const c = isId(at.searchParams.get('id')) && (await sql`select id, name, ends::text as end, theme, url from hako.contests where id = ${at.searchParams.get('id')}`)[0];
+        return c ? new Response(ics(c), { headers: { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'inline; filename="shimekiri.ics"', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } }) : new Response('この大会は見つかりませんでした。', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+      }
       if (req.headers.get('origin') !== origin) return json(403, { error: 'ここからは入れません。' });
       if (req.method !== 'POST') return json(405, { error: 'POST だけ受け付けます。' });
-      const name = new URL(req.url).pathname.split('/').pop(); if (!Object.hasOwn(A, name)) return json(404, { error: 'ありません。' });
+      const name = at.pathname.split('/').pop(); if (!Object.hasOwn(A, name)) return json(404, { error: 'ありません。' });
       if (+(req.headers.get('content-length') || 0) > SIZE + THUMB + 8192) return json(413, { error: '写真が大きすぎます。' });
       let body, files = {};
       try {

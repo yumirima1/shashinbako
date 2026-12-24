@@ -22,7 +22,7 @@ try {
     const all = async (table, rows) => { for (const r of rows) await t`insert into ${t('hako.' + table)} ${t(r)}`; };
     await all('members', b.members.map(m => ({ ...m, reset: true })));
     for (const p of photos) await t`insert into hako.shared (id, member, path, thumb_path, tags, edited, theme, shared_at, week) values (${p.id}, ${p.member}, ${p.path}, ${p.thumb_path}, ${p.tags}, ${p.edited}, ${p.theme ?? ''}, ${p.shared_at}, date_trunc('week', ${p.shared_at}::timestamptz at time zone 'Asia/Tokyo')::date)`;
-    await all('contests', b.contests); await all('spots', b.spots); await all('notes', b.notes); await all('stamps', b.stamps); await all('reports', b.reports); await all('log', b.log); await all('themes', b.themes ?? []); await all('weeks', b.weeks ?? []);
+    await all('contests', b.contests); await all('spots', b.spots); await all('notes', b.notes); await all('stamps', b.stamps); await all('reports', b.reports); await all('log', b.log); await all('themes', b.themes ?? []); await all('weeks', b.weeks ?? []); await all('wants', b.wants ?? []);
   });
   console.log(`戻しました：部員${b.members.length}人、共有写真${photos.length}枚。次に、#junbi の画面で、係が前と同じニックネームで準備をしてください。`);
 } catch (e) {

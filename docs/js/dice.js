@@ -1,5 +1,5 @@
 import { THEMES } from './themes.js';
-import { sunset, clock } from './time.js';
+import { nextSun, clock } from './time.js';
 
 // 次にどっちへ曲がるかを決めるサイコロ。左、右、まっすぐが同じ割合で出る。
 let last = -1;
@@ -11,6 +11,6 @@ export function cast() {
 }
 export const WAY = ['次は左へ', '次は右へ', 'まっすぐ進む'];
 export function sunLine() {
-  const s = sunset(33.59, 130.4), m = Math.round((s - Date.now()) / 6e4);
-  return m > 0 ? `日没まで ${m >= 60 ? Math.floor(m / 60) + '時間' : ''}${m % 60}分` : `今日の日没は ${clock(s)} でした`;
+  const s = nextSun(33.59, 130.4);
+  return `${s.label} ${s.left}（${clock(s.at)}）`;
 }
