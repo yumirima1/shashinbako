@@ -9,7 +9,7 @@ const plain = await fs.readFile(new URL('./photo.jpg', import.meta.url)), big = 
 class Client {
   constructor(ip) { this.ip = ip; }
   async raw(name, args = {}, files, over = {}) {
-    let body = JSON.stringify({ ...args, token: this.token }); const headers = { origin: BASE, 'cf-connecting-ip': this.ip, ...over.headers };
+    let body = JSON.stringify({ ...args, token: this.token }); const headers = { origin: BASE, 'x-forwarded-for': this.ip, ...over.headers };
     if (files) { const f = new FormData(); f.append('json', body); f.append('blob', new Blob([files[0]]), 'a.jpg'); f.append('thumb', new Blob([files[1]]), 'b.jpg'); body = f; }
     const r = await fetch(API + '/' + name, { method: 'POST', headers, body: over.body ?? body }), j = await r.json(); if (j.token !== undefined) this.token = j.token;
     this.allow = r.headers.get('access-control-allow-origin');

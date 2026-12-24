@@ -260,8 +260,8 @@ export function makeApi({ sql, storage, pepper, origin, setupKey, argon }) {
       if (!body || typeof body !== 'object' || Array.isArray(body)) no('送られた形が違います。');
       // ログインの印は本文に入れて受け取る。Cookie を使わないので、よそのサイトに勝手に使われることがない
       const { token: sent, ...args } = body, token = typeof sent === 'string' && /^[0-9a-f]{64}$/.test(sent) ? sent : null;
-      // cf-connecting-ip は Supabase の入り口が付ける物で、送り手には書き換えられない
-      const q = { ip: req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for')?.split(',')[0].trim() || '-', token, me: null };
+      // x-forwarded-for の先頭は、Supabase の入り口が付け直す本当の住所。送り手が書いた値は捨てられる（2026-12-24に確認）
+      const q = { ip: req.headers.get('x-forwarded-for')?.split(',')[0].trim() || '-', token, me: null };
       if (token) {
         const h = await tokenHash(token); [q.me = null] = await sql`select m.* from hako.devices d join hako.members m on m.id = d.member where d.token_hash = ${h} and m.active and d.last_used > current_date - ${DAYS}::int`;
         if (q.me) await sql`update hako.devices set last_used = current_date where token_hash = ${h} and last_used < current_date - 6`;
