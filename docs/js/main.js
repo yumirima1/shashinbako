@@ -66,7 +66,7 @@ setupRooms({ go, changed, setView, isTiles: () => tiles, motion: { on: tilt.move
 const ready = store.start().then(changed).catch(e => console.error(e));
 
 /* ---- ファインダー ---- */
-const reach = () => { const d = $('deck').getBoundingClientRect(), wide = innerHeight < 520; return wide ? [44, 16, innerWidth - d.left] : [66, innerHeight - d.top + 6, 0]; };
+const reach = () => { const d = $('deck').getBoundingClientRect(), wide = innerHeight < 520; return wide ? [44, 16, innerWidth - d.left] : [innerHeight < 701 ? 46 : 66, innerHeight - d.top + (innerHeight < 701 ? -4 : 6), 0]; };
 function look(i, now) { // その物の方を向く
   if (!view) return; view.to = Math.max(0, Math.min(5, i)); if (now || quick.matches) { view.at = view.to; view.vel = 0; } mark(); memo.set('shashinbako.place', view.to); wake();
 }
