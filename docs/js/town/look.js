@@ -6,7 +6,7 @@ import { MATS, U, makeMaterials } from './kit.js';
 const TIMES = { // 空の上・中・地平、日の光の色・強さ・向き、まわりの明るさ（上・下）、灯り、かすみ、露出
   asa: { sky: ['#6a9dc8', '#a9cbd8', '#f3dcbc'], sun: ['#ffdcae', 3.3, [-.75, .5, .62]], amb: ['#bcd3e6', '#8a7a68', 1.25], lamp: .22, fog: '#d8d6cb', exp: 1, star: 0 },
   hiru: { sky: ['#3a7db8', '#74abd0', '#b4d3dc'], sun: ['#fff1d8', 3.9, [-.42, .95, .62]], amb: ['#c4dcf0', '#9a8c78', 1.35], lamp: .04, fog: '#b4d0da', exp: 1.12, star: 0 },
-  yugata: { sky: ['#46567e', '#a98890', '#fbbd85'], sun: ['#ffb074', 4.4, [.85, .34, .55]], amb: ['#98a0d0', '#7a5f58', 1.5], lamp: .62, fog: '#c7a096', exp: 1.18, star: .12 },
+  yugata: { sky: ['#4a5f86', '#c39c8a', '#fcc28a'], sun: ['#ffb074', 4.4, [.85, .34, .55]], amb: ['#98a0d0', '#7a5f58', 1.5], lamp: .62, fog: '#c7a096', exp: 1.18, star: .12 },
   yoru: { sky: ['#0a1024', '#16203c', '#34395a'], sun: ['#8fa8dc', 1.05, [-.5, .85, .5]], amb: ['#5468a8', '#2c2638', 1.25], lamp: 1, fog: '#222c50', exp: 1.3, star: 1 },
 };
 const SKIES = { hare: [1, 0, 0, 1], kumori: [.34, .72, 0, .55], ame: [.16, .9, 1, .3], yuki: [.26, .85, .12, .45] }; // 日の光、雲、濡れ、影の濃さ

@@ -44,7 +44,7 @@ View.prototype.roll = function (way, quick) {
     let t = 0; const T1 = 1.45;
     this.rolling = dt => {
       t = Math.min(T1, t + dt); const u = t / T1, left = (1 - u) ** 2.2, hop = [[0, .5, .95], [.5, .8, .32], [.8, .95, .09]].find(h => u >= h[0] && u < h[1]), y = hop ? hop[2] * 4 * ((u - hop[0]) / (hop[1] - hop[0])) * (1 - (u - hop[0]) / (hop[1] - hop[0])) : 0;
-      die.quaternion.copy(q.setFromAxisAngle(axis, left * Math.PI * 6)).multiply(end); die.position.set(dieAt.x + Math.sin(u * Math.PI) * .22, dieAt.y + y, dieAt.z + Math.sin(u * Math.PI) * .1); dieShadow.position.x = die.position.x; dieShadow.position.z = die.position.z; dieShadow.material.opacity = .6 / (1 + y * 2.2); dieShadow.scale.setScalar(1 + y * .8);
+      die.quaternion.copy(q.setFromAxisAngle(axis, left * Math.PI * 6)).multiply(end); die.position.set(dieAt.x + Math.sin(u * Math.PI) * .22, dieAt.y + y, dieAt.z + Math.sin(u * Math.PI) * .1); dieShadow.position.x = die.position.x; dieShadow.position.z = die.position.z; dieShadow.material.opacity = .8 / (1 + y * 2.2); dieShadow.scale.setScalar(1 + y * .8);
       if (t >= T1) { this.rolling = null; done(); }
     };
   });

@@ -217,7 +217,7 @@ function viewSetting(el) {
   $$(s, '[data-t]').forEach(b => { b.onclick = () => { setView(!!b.dataset.t); mark(); toast(b.dataset.t ? 'タイルで表示にしました。' : '街を撮る表示にしました。'); }; });
   mark();
   const m = document.createElement('div');
-  m.innerHTML = '<h4>街の動き</h4><div class="tabs"><button type="button" data-g="1">動かす</button><button type="button" data-g="">止める</button></div><p class="hint">スマホの傾きや指の動きに合わせて、街がほんの少しだけ動きます。傾きの値は、保存も送信もしません。</p>';
+  m.innerHTML = '<h4>街の動き</h4><div class="tabs"><button type="button" data-g="1">動かす</button><button type="button" data-g="">止める</button></div><p class="hint">スマホの傾きや指の動きに合わせて、街がほんの少しだけ動きます。傾きの値は、保存も送信もしません。</p><p class="src">街の天気：<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a>（CC BY 4.0）。福岡市の天気だけを聞き、現在位置は送りません。</p>';
   const mk = () => $$(m, '[data-g]').forEach(b => b.setAttribute('aria-pressed', !!b.dataset.g === motion.on()));
   $$(m, '[data-g]').forEach(b => { b.onclick = async () => { await motion.set(!!b.dataset.g); mk(); toast(motion.on() ? '街が少し動くようにしました。' : '街の動きを止めました。'); }; });
   mk(); s.append(m); el.append(s);

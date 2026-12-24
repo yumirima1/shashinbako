@@ -47,7 +47,7 @@ export class Town {
     this.trees(); this.signs = signs.slice();
   }
   put(k, x = 0, y = 0, z = 0, ry = 0, shadow) { const g = k.build(shadow); g.position.set(x, y, z); g.rotation.y = ry; this.root.add(g); return g; }
-  glow(x, y, z, size, c, parent = this.root, power = 1) { const s = new T.Sprite(new T.SpriteMaterial({ map: this.halo, color: c, blending: T.AdditiveBlending, depthWrite: false, transparent: true })); s.position.set(x, y, z); s.scale.setScalar(size); s.userData.power = power; s.layers.set(1); parent.add(s); this.lampSprites.push(s); return s; }
+  glow(x, y, z, size, c, parent = this.root, power = 1) { const s = new T.Sprite(new T.SpriteMaterial({ map: this.halo, color: c, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcColorFactor, premultipliedAlpha: true, depthWrite: false, transparent: true })); s.position.set(x, y, z); s.scale.setScalar(size); s.userData.power = power; s.userData.tint = new T.Color(c); s.layers.set(1); parent.add(s); this.lampSprites.push(s); return s; }
 
   ground() {
     // 足もとの影を、建物の形に合わせて焼き付ける
@@ -93,9 +93,9 @@ export class Town {
     const core = new Kit(); core.cyl('bulb', .16, .16, .46, 0, -.23, 0, '#ffe2a6', 12); core.cyl('brass', .24, .3, .1, 0, -.42, 0, '#a88446', 14); this.lens.add(core.build(false));
     this.beamMat = new T.ShaderMaterial({ uniforms: { p: { value: 0 } }, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending,
       vertexShader: 'varying float r; varying vec3 n,v; void main(){ r=uv.y; n=normalize(normalMatrix*normal); vec4 q=modelViewMatrix*vec4(position,1.); v=normalize(-q.xyz); gl_Position=projectionMatrix*q; }',
-      fragmentShader: 'uniform float p; varying float r; varying vec3 n,v; void main(){ float e=pow(abs(dot(normalize(n),normalize(v))),1.6); float a=e*pow(r,2.2)*p; gl_FragColor=vec4(vec3(1.,.86,.6)*a,a); }' });
-    for (const s of [1, -1]) { const c = new T.Mesh(new T.CylinderGeometry(.12, 1.5, 15, 28, 1, true).rotateZ(s * Math.PI / 2).translate(s * -7.6, 0, 0), this.beamMat); c.layers.set(1); this.lens.add(c); }
-    this.glow(0, 6.36, 0, 3.6, '#ffdca0', g, 1.3);
+      fragmentShader: 'uniform float p; varying float r; varying vec3 n,v; void main(){ float e=pow(abs(dot(normalize(n),normalize(v))),1.6); float a=e*pow(r,2.2)*p; gl_FragColor=vec4(vec3(1.,.9,.58)*a,a); }' });
+    for (const s of [1, -1]) { const c = new T.Mesh(new T.CylinderGeometry(.12, 1.5, 15, 28, 1, true).rotateZ(s * Math.PI / 2).translate(s * 7.6, 0, 0), this.beamMat); c.layers.set(1); this.lens.add(c); }
+    this.glow(0, 6.36, 0, 3.8, '#fff0b8', g, 1.15);
     const b = new Kit(); // 小舟
     b.geo('wood', new T.SphereGeometry(1, 20, 8, 0, 6.3, 1.57, 1.57).scale(1.15, .42, .42), 0, .3, 0, '#5e7f86'); b.box('wood', 1.9, .05, .56, 0, .24, 0, '#8d6a4a'); b.box('wood', .5, .42, .42, -.3, .28, 0, '#e8dfcd'); b.box('wood', .62, .05, .52, -.3, .7, 0, '#8d3a2c'); b.cyl('wood', .02, .03, 1.1, .3, .28, 0, '#4a382c', 6);
     this.boat = this.put(b, p.x + 1.9, -.92, 3.4, .5);
@@ -152,7 +152,7 @@ export class Town {
     const dg = roundBox(.56, .07); this.die = new T.Mesh(dg, [f[1], f[0], f[2], f[2], f[0], f[1]]); this.die.castShadow = false; this.die.receiveShadow = true;
     this.dieAt = new T.Vector3(p.x - .45, .94, p.z + .02); this.die.position.copy(this.dieAt); this.die.rotation.set(0, .5, 0); this.root.add(this.die);
     // 動くサイコロの影は、やわらかい丸で代える
-    this.dieShadow = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: this.halo, color: '#000', transparent: true, opacity: .6, depthWrite: false })); this.dieShadow.position.set(p.x - .45, .665, p.z + .02); this.root.add(this.dieShadow);
+    this.dieShadow = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: halo(true), transparent: true, opacity: .8, depthWrite: false })); this.dieShadow.position.set(p.x - .45, .665, p.z + .02); this.root.add(this.dieShadow);
   }
 
   apartment() {
@@ -321,7 +321,7 @@ export class Town {
   }
   retype() { for (const s of this.signs) s.material.map.userData.redraw(); this.postTex.userData.redraw(); }
   // 灯りの強さ：0 昼 〜 1 夜
-  lamps(v) { U.lit.value = .3 + v * 1.15; for (const s of this.lampSprites) s.material.opacity = Math.min(1, v * .75 * s.userData.power); this.beamMat.uniforms.p.value = .05 + v * .5; for (const s of this.signs) s.material.emissiveIntensity = v * s.userData.glow; this.pinMesh.material.emissiveIntensity = .06 + v * .32; }
+  lamps(v) { U.lit.value = .3 + v * 1.15; for (const s of this.lampSprites) s.material.color.copy(s.userData.tint).multiplyScalar(Math.min(1, v * .75 * s.userData.power)); this.beamMat.uniforms.p.value = .05 + v * .5; for (const s of this.signs) s.material.emissiveIntensity = v * s.userData.glow; this.pinMesh.material.emissiveIntensity = .06 + v * .32; }
   tick(t, now) {
     this.lens.rotation.y = t * .42; this.boat.position.y = -.92 + Math.sin(t * .8) * .035; this.boat.rotation.z = Math.sin(t * .63) * .03; this.keySign.rotation.x = Math.sin(t * .9) * .05; MATS.sea.normalMap.offset.set(t * .006, t * .01);
     const h = now.getHours() % 12 + now.getMinutes() / 60; this.hands[0].rotation.z = -h * Math.PI / 6; this.hands[1].rotation.z = -now.getMinutes() * Math.PI / 30;

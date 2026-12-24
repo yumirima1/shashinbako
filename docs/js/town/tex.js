@@ -89,8 +89,9 @@ export function rooms() {
   }
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
 }
-export function halo() {
+// 灯りのにじみ（光の量）と、やわらかい丸い影（濃さ）
+export function halo(shade) {
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
-  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.12, 'rgba(255,255,255,.5)'); g.addColorStop(.4, 'rgba(255,255,255,.12)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  for (let i = 0; i <= 20; i++) { const r = i / 20, a = Math.pow(1 - r, 3.2) * 255 | 0; g.addColorStop(r, shade ? `rgba(0,0,0,${a / 255})` : `rgb(${a},${a},${a})`); } x.fillStyle = g; x.fillRect(0, 0, 128, 128);
   const t = new T.CanvasTexture(c); return t;
 }
