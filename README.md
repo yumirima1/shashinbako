@@ -61,7 +61,7 @@ python3 -m http.server 8000 --directory site
 1. Supabase で写真箱用のプロジェクトを作る（場所は東京）。
 2. このフォルダで `npx supabase login`、`npx supabase link --project-ref 番号`、`npx supabase db push` を順に動かす。
 3. Supabase の Edge Functions の Secrets に `PASS_PEPPER`、`PROXY_KEY`、`SETUP_KEY`（16文字以上）を入れ、`npx supabase functions deploy api` を動かす。`PASS_PEPPER` をなくすと、全員が合言葉を決め直すことになる。
-4. `site/js/config.js` の `preview` と `showSeasonSwitch` を `false` にする。
+4. `site/js/config.js` の `preview` と `showSeasonSwitch` が `false` になっているか確かめる（`true` は、データを端末の中だけに置く見本用）。
 5. Cloudflare の Workers & Pages で、Pages のプロジェクトを GitHub から作る。ビルドコマンドは空、出力フォルダは `site`。
 6. Cloudflare の環境変数に、`API_URL`（`https://番号.supabase.co/functions/v1/api`）と、手順3と同じ `PROXY_KEY`（暗号化する方）を入れ、もう一度デプロイする。
 7. `https://できた住所/#junbi` を開き、準備の鍵、部の合言葉、自分の登録を入れる。

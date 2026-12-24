@@ -4,9 +4,9 @@ export const CONFIG = {
   // 季節は日付で変える（月 → 季節）
   seasonOfMonth: { 1: 'fuyu', 2: 'fuyu', 3: 'haru', 4: 'haru', 5: 'haru', 6: 'natsu', 7: 'natsu', 8: 'natsu', 9: 'aki', 10: 'aki', 11: 'aki', 12: 'fuyu' },
   // 見本版。データをこの端末の中だけに置き、見本の写真や大会を入れておく
-  preview: true,
+  preview: false,
   // 見本のあいだだけ、季節を手で切り替えるボタンを出す
-  showSeasonSwitch: true,
+  showSeasonSwitch: false,
   // 画面の下の道しるべ
   showDock: true,
   // サイコロはいつも手元に置く
