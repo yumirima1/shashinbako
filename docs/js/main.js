@@ -139,15 +139,16 @@ if (CONFIG.preview) {
 
 /* ---- 動かす。見えている時だけ、止まっている時は1秒30コマ ---- */
 let last = 0, seen = 0, slow = [], dirty = true;
-let dpr = Math.min(devicePixelRatio || 1, +memo.get('shashinbako.dpr') || 2);
+let dpr = Math.min(devicePixelRatio || 1, +memo.get('shashinbako.sharp') || 2);
 function wake() { dirty = true; }
 function frame(now) {
   requestAnimationFrame(frame);
   if (!view || document.hidden || tiles || $('room').open && !$('room').classList.contains('leave')) { last = now; return; }
   const frozen = quick.matches || !tilt.moves(), moving = view.moving || drag || view.rolling; if (!moving && !dirty && (frozen || now - last < 31)) return;
   const gap = now - last, dt = Math.min(.05, gap / 1000); last = now; dirty = false; view.step(frozen && !moving ? 0 : dt, !!drag && drag.far > 8); view.draw(); if (view.moving) dirty = true; place(moving);
-  // 重い端末では、少しずつ絵を粗くして軽さを守る
-  if (moving && gap < 400 && ++seen > 6) { slow.push(gap); if (slow.length >= 24) { slow.sort((a, b) => a - b); const mid = slow[12]; slow = []; if (mid > 27 && dpr > .9) { dpr = Math.max(.85, dpr * .8); memo.set('shashinbako.dpr', dpr.toFixed(2)); if (dpr <= 1) memo.set('shashinbako.level', 1); size(); } } }
+  // 重い端末では、少しずつ絵を粗くして軽さを守る。看板の字が読める1.4倍より下げない。
+  // 省電力の時は1秒30コマ（約33ミリ秒）に抑えられるだけなので、重いとは見なさない
+  if (moving && gap < 400 && ++seen > 6) { slow.push(gap); if (slow.length >= 24) { slow.sort((a, b) => a - b); const mid = slow[12]; slow = []; if (mid > 40 && dpr > 1.4) { dpr = Math.max(1.4, dpr * .8); memo.set('shashinbako.sharp', dpr.toFixed(2)); if (dpr <= 1.4) memo.set('shashinbako.effects', 1); size(); } } }
 }
 function place(moving) { // ピントの枠
   const f = $('focus'), i = view.to, on = Math.abs(view.at - i) < .06 && view.zoomTo === 0 && view.zoom < .1 && !busy; f.classList.toggle('on', on); if (!on) return;
@@ -160,7 +161,7 @@ async function boot() {
   if (view) return;
   try {
     const { View } = await import('./town/view.js'); if (tiles) return;
-    const level = memo.get('shashinbako.level') !== null ? +memo.get('shashinbako.level') : (navigator.deviceMemory || 8) <= 3 ? 1 : 2; view = new View(stage, level);
+    const level = memo.get('shashinbako.effects') !== null ? +memo.get('shashinbako.effects') : (navigator.deviceMemory || 8) <= 3 ? 1 : 2; view = new View(stage, level);
     const was = memo.get('shashinbako.place'); view.at = view.to = CONFIG.rememberPlace && was !== null && was >= 0 && was <= 5 ? +was : 2; size(); mark(); dress(); view.draw(); view.draw(); document.body.classList.add('ready');
     stage.addEventListener('webglcontextlost', e => { e.preventDefault(); location.reload(); }, { once: true });
     document.fonts?.load('40px "Zen Antique"', '灯台写真店整理と編集アパート共有掲示板大会管理棟締切まで日').then(() => document.fonts.load('700 40px "Zen Kaku Gothic New"', 'スポット整理と編集共有大会営業中いたします')).then(() => { view.look.town.retype(); wake(); }).catch(() => {});

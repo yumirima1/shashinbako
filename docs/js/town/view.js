@@ -23,7 +23,11 @@ export class View {
     this.t += dt; this.rolling?.(dt); if (!drag) { const w = 5.2, x = this.at - this.to; this.vel += (-w * w * x - 2 * w * this.vel) * dt; this.at += this.vel * dt; if (Math.abs(x) < .0005 && Math.abs(this.vel) < .002) { this.at = this.to; this.vel = 0; } }
     const e = 1 - Math.exp(-dt * 5); for (const n of [0, 1]) this.sway[n] += (this.swayTo[n] - this.sway[n]) * e; this.zoom += (this.zoomTo - this.zoom) * (1 - Math.exp(-dt * 7));
   }
-  draw() { const d = this.aim(), off = Math.abs(this.at - Math.round(this.at)); this.focus = this.focus === undefined ? d : this.focus + (d - this.focus) * .14; if (!this.moving) this.focus = d; this.look.render(this.t, this.focus + off * 1.5); }
+  draw() {
+    const i = clamp(Math.round(this.at), 0, 5), r = this.frame(i), d = this.aim(), off = Math.abs(this.at - Math.round(this.at)), edge = clamp(1 - off * 2.5, 0, 1) * (1 - this.zoom);
+    this.look.cu.box.value.set((r[0] + r[2]) / 2 / this.w, 1 - (r[1] + r[3]) / 2 / this.h, (r[2] - r[0]) / 2 / this.w, (r[3] - r[1]) / 2 / this.h);
+    this.focus = this.focus === undefined ? d : this.focus + (d - this.focus) * .14; if (!this.moving) this.focus = d; this.look.render(this.t, this.focus + off * 1.5, { edge });
+  }
   hit(x, y) { this.aim(); this.look.cam.updateMatrixWorld(); this.ray.setFromCamera(new T.Vector2(x / this.w * 2 - 1, 1 - y / this.h * 2), this.look.cam); return this.ray.intersectObjects(this.hits)[0]?.object.userData.i ?? -1; }
   frame(i) { // ピント枠を置く場所
     const c = this.look.cam, m = this.hits[i], b = new T.Box3().setFromObject(m), v = new T.Vector3(), r = [1e9, 1e9, -1e9, -1e9]; this.aim(); c.updateMatrixWorld();

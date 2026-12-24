@@ -64,8 +64,10 @@ export class Look {
     this.rtS = new T.WebGLRenderTarget(4, 4, { ...hf, samples: this.level ? 4 : 2 }); this.rtS.depthTexture = new T.DepthTexture(4, 4, T.UnsignedIntType);
     [this.rtH, this.rtB, this.q1, this.q2, this.rtAO] = Array.from({ length: 5 }, () => new T.WebGLRenderTarget(4, 4, { ...hf, depthBuffer: false })); this.rtR = new T.WebGLRenderTarget(4, 4, { ...hf });
     U.refl.value = this.rtR.texture;
-    const cu = this.cu = { uN: { value: 3 }, uF: { value: 150 }, foc: { value: 20 }, rng: { value: 2.4 }, ap: { value: 1 }, asp: { value: 1 }, px: { value: new T.Vector2() } };
-    const COC = 'uniform float foc,rng,ap; float coc(float d){ float e=d-foc; return clamp((abs(e)-rng)/(e>0.?foc*.75:foc*.28),0.,1.)*ap; }\n';
+    const cu = this.cu = { uN: { value: 3 }, uF: { value: 150 }, foc: { value: 20 }, rng: { value: 2.4 }, ap: { value: 1 }, asp: { value: 1 }, box: { value: new T.Vector4(.5, .5, 1, 1) }, edge: { value: 0 }, px: { value: new T.Vector2() } };
+    // ぼけの量。奥行きのずれに加えて、ピントの枠（box）から離れるほど強くし、小さな模型を近くで撮ったように見せる
+    const COC = `uniform float foc,rng,ap,asp,edge; uniform vec4 box; float coc(float d){ float e=d-foc; vec2 q=max(abs(uv0-box.xy)-box.zw,0.)*vec2(1.,1./asp);
+      return max(clamp((abs(e)-rng)/(e>0.?foc*.75:foc*.28),0.,1.),smoothstep(.015,.3,length(q))*edge)*ap; }\n`;
     const tS = { value: this.rtS.texture }, tD = { value: this.rtS.depthTexture };
     // 狭いすき間の影
     this.pAO = pass({ tD, ...cu, pr: { value: new T.Vector2() } }, DEPTH + `uniform vec2 px,pr; float ig(vec2 p){return fract(52.98*fract(dot(p,vec2(.0671,.00584))));}
@@ -73,7 +75,7 @@ export class Look {
         for(int i=0;i<10;i++){ float f=(float(i)+.5)/10.; a+=2.399; vec2 v=vec2(cos(a),sin(a))*sqrt(f)*rad; float e=d+dx*v.x/gx.x+dy*v.y/gy.y-dist(uv0+v); o+=smoothstep(.03,.22,e)*smoothstep(1.3,.4,e); }
         gl_FragColor=vec4(1.-o/10.); }`);
     this.pHalf = pass({ tS, tD, tA: { value: this.rtAO.texture }, ...cu, ao: { value: 1 } }, DEPTH + COC + `uniform sampler2D tS,tA; uniform vec2 px; uniform float ao; void main(){ vec3 c=vec3(0.); float k=0.; for(int i=0;i<4;i++){ vec2 o=(vec2(i%2,i/2)-.5)*px; vec3 s=texture2D(tS,uv0+o).rgb; c+=all(greaterThanEqual(s,vec3(0.)))?min(s,vec3(9.)):vec3(0.); k=max(k,coc(dist(uv0+o))); } gl_FragColor=vec4(c*.25,k); }`);
-    this.pBlur = pass({ tH: { value: this.rtH.texture }, ...cu }, `uniform sampler2D tH; uniform float asp; void main(){ vec4 m=texture2D(tH,uv0); vec3 c=m.rgb; float w=1.,a=0.,k=m.a; for(int i=1;i<${this.level ? 34 : 16};i++){ a+=2.39996; float r=sqrt(float(i)/${this.level ? 34 : 16}.)*.0165; vec4 s=texture2D(tH,uv0+vec2(cos(a),sin(a)*asp)*r); float v=smoothstep(r*.55,r*1.05,s.a*.0165+.0004); v*=1.+dot(s.rgb,vec3(.3))*.7; c+=s.rgb*v; w+=v; k+=s.a*v; } gl_FragColor=vec4(c/w,k/w); }`);
+    this.pBlur = pass({ tH: { value: this.rtH.texture }, ...cu }, `uniform sampler2D tH; uniform float asp; void main(){ vec4 m=texture2D(tH,uv0); vec3 c=m.rgb; float w=1.,a=0.,k=m.a; for(int i=1;i<${this.level ? 34 : 16};i++){ a+=2.39996; float r=sqrt(float(i)/${this.level ? 34 : 16}.)*.021; vec4 s=texture2D(tH,uv0+vec2(cos(a),sin(a)*asp)*r); float v=smoothstep(r*.55,r*1.05,s.a*.021+.0004); v*=1.+dot(s.rgb,vec3(.3))*.7; c+=s.rgb*v; w+=v; k+=s.a*v; } gl_FragColor=vec4(c/w,k/w); }`);
     this.pBright = pass({ tH: { value: this.rtH.texture } }, 'uniform sampler2D tH; void main(){ vec3 c=texture2D(tH,uv0).rgb; float l=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*smoothstep(.85,2.2,l),1.); }');
     this.pGauss = pass({ t: { value: null }, d: { value: new T.Vector2() } }, 'uniform sampler2D t; uniform vec2 d; void main(){ vec3 c=texture2D(t,uv0).rgb*.16; float w=.16; for(int i=1;i<9;i++){ float g=.16*exp(-float(i*i)/22.); c+=(texture2D(t,uv0+d*float(i)).rgb+texture2D(t,uv0-d*float(i)).rgb)*g; w+=g*2.; } gl_FragColor=vec4(c/w,1.); }');
     this.pOut = pass({ tS, tB: { value: this.rtB.texture }, tG: { value: this.q1.texture }, tA: { value: this.rtAO.texture }, tD, ...cu, ex: { value: 1 }, t: { value: 0 }, dark: { value: 0 }, warm: { value: 0 }, res: { value: new T.Vector2() }, aoOn: { value: 1 } }, DEPTH + COC + `uniform sampler2D tS,tB,tG,tA; uniform vec2 px,res; uniform float ex,t,dark,warm,aoOn; float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
@@ -113,13 +115,13 @@ export class Look {
     U.reflM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
     m.layers.set(0); m.layers.enable(1); const on = U.reflOn.value; U.reflOn.value = 0; const hide = v => { this.fall.visible = v && this.kind >= 0; for (const f of this.town.floor) f.visible = v; }; hide(false); this.r.setRenderTarget(this.rtR); this.r.render(this.scene, m); U.reflOn.value = on; hide(true);
   }
-  render(t, focus, { target = null, ap = 1 } = {}) {
+  render(t, focus, { target = null, ap = 1, edge = 0 } = {}) {
     const r = this.r, q = (m, to) => { this.quad.material = m; r.setRenderTarget(to); r.render(this.qs, this.qc); };
     U.time.value = t; this.skyU.t.value = t; this.fallU.t.value = t; this.fallU.o.value.x = this.cam.position.x; this.town.tick(t, new Date()); this.cam.updateMatrixWorld();
     this.scene.fog.near = focus + 1; this.scene.fog.far = focus + this.haze;
     if (U.reflOn.value) this.mirror();
     r.setRenderTarget(this.rtS); r.render(this.scene, this.cam);
-    this.cu.foc.value = focus; this.cu.ap.value = ap; const ao = this.level > 0; this.pOut.uniforms.aoOn.value = +ao; if (ao) { const f = 1 / Math.tan(this.cam.fov * Math.PI / 360) / 2; this.pAO.uniforms.pr.value.set(f / this.cam.aspect, f); q(this.pAO, this.rtAO); }
+    this.cu.foc.value = focus; this.cu.edge.value = edge; this.cu.ap.value = ap; const ao = this.level > 0; this.pOut.uniforms.aoOn.value = +ao; if (ao) { const f = 1 / Math.tan(this.cam.fov * Math.PI / 360) / 2; this.pAO.uniforms.pr.value.set(f / this.cam.aspect, f); q(this.pAO, this.rtAO); }
     q(this.pHalf, this.rtH); q(this.pBlur, this.rtB); q(this.pBright, this.q1); const g = this.pGauss.uniforms; g.t.value = this.q1.texture; g.d.value.set(1.4 / this.q1.width, 0); q(this.pGauss, this.q2); g.t.value = this.q2.texture; g.d.value.set(0, 1.4 / this.q1.height); q(this.pGauss, this.q1);
     this.pOut.uniforms.t.value = t % 10; q(this.pOut, target);
   }
