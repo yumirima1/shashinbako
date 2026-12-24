@@ -67,15 +67,14 @@ export function develop(src, e, long, canvas = document.createElement('canvas'))
 }
 
 // スマホへの保存。iPhoneやAndroidでは共有画面から「画像を保存」、そのほかはダウンロード
+// 1枚でも、何枚かまとめてでも保存できる（まとめる時は、写真も名前も配列で渡す）
 export async function saveToDevice(from, filename) {
-  const blob = await load(from);
+  const names = [filename].flat(), blobs = await Promise.all([from].flat().map(load));
   if (window.claude?.use) {
-    const d = await Promise.race([claude.use('downloads'), new Promise(r => setTimeout(r, 4000, null))]);
-    if (d) { await d.save({ filename, data: blob }); return; }
-    throw new Error('この見本の画面からは、保存できませんでした。');
+    const d = await Promise.race([claude.use('downloads'), new Promise(r => setTimeout(r, 4000, null))]); if (!d) throw new Error('この見本の画面からは、保存できませんでした。');
+    for (const [i, data] of blobs.entries()) await d.save({ filename: names[i], data }); return;
   }
-  const file = new File([blob], filename, { type: blob.type });
-  if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return; }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
+  const files = blobs.map((b, i) => new File([b], names[i], { type: b.type }));
+  if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files })) { await navigator.share({ files }); return; }
+  for (const f of files) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3); }
 }
