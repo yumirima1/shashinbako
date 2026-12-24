@@ -8,6 +8,9 @@ import { load } from './photo.js';
 import { run } from './ui.js';
 import { daysLeft } from './time.js';
 
+// ほかのサイトの中に埋め込まれた時は動かさない（だまして押させる手口を防ぐ）
+if (!CONFIG.preview && self !== top) { document.body.replaceChildren(); throw new Error('埋め込みでは開けません'); }
+
 const $ = id => document.getElementById(id);
 const memo = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* 保存できない端末では覚えないだけ */ } } };
 // いつも街を表示する。管理棟の「見え方」でタイルを選んだ端末だけ、動きのない一覧にする（この端末に覚えておく）

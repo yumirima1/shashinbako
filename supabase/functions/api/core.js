@@ -17,7 +17,7 @@ const passText = (v, label = '自分の合言葉') => { if (typeof v !== 'string
 const tagsOf = t => Array.isArray(t) ? [...new Set(t)].filter(x => TAGS.includes(x)) : [];
 const ms = d => d.getTime();
 
-export function makeApi({ sql, storage, pepper, proxyKey, setupKey, argon }) {
+export function makeApi({ sql, storage, pepper, origin, setupKey, argon }) {
   /* ---- 鍵と合言葉 ---- */
   const hmacKey = crypto.subtle.importKey('raw', enc.encode(pepper), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const mac = async s => new Uint8Array(await crypto.subtle.sign('HMAC', await hmacKey, enc.encode(s)));
@@ -44,7 +44,7 @@ export function makeApi({ sql, storage, pepper, proxyKey, setupKey, argon }) {
     await sql`delete from hako.tries where key = any(${hs.map(h => h[0])}) or at < now() - interval '2 days'`;
     return ok;
   }
-  const club = (q, value) => attempt([[`club:${q.ip}`, 20]], async () => { const [s] = await sql`select club_hash from hako.settings`; return s && await verify(value, s.club_hash); }, '部の合言葉が違います。');
+  const club = (q, value) => attempt([[`club:${q.ip}`, 20], ['club', 300]], async () => { const [s] = await sql`select club_hash from hako.settings`; return s && await verify(value, s.club_hash); }, '部の合言葉が違います。');
 
   /* ---- 写真ファイル ---- */
   const store = (path, init = {}) => fetch(storage.url + path, { ...init, headers: { apikey: storage.key, authorization: `Bearer ${storage.key}`, ...init.headers } });
@@ -84,7 +84,7 @@ export function makeApi({ sql, storage, pepper, proxyKey, setupKey, argon }) {
   const staff = q => user(q).staff ? q.me : no('これは係だけができます。');
   const owns = (q, by) => { const m = user(q); if (by !== m.id && !m.staff) no('自分が載せたものだけ変えられます。'); return m; };
   const note = (t, m, what) => t`insert into hako.log (member, what) values (${m}, ${what})`;
-  async function enter(t, q, m) { const token = hex(crypto.getRandomValues(new Uint8Array(32))); await t`insert into hako.devices (token_hash, member) values (${await tokenHash(token)}, ${m.id})`; q.cookie = token; return pub(m); }
+  async function enter(t, q, m) { const token = hex(crypto.getRandomValues(new Uint8Array(32))); await t`insert into hako.devices (token_hash, member) values (${await tokenHash(token)}, ${m.id})`; q.give = token; return pub(m); }
   const freeNick = async (t, nick, self = null) => { const [x] = await t`select 1 from hako.members where lower(nick) = lower(${nick}) and id is distinct from ${self}`; if (x) no('そのニックネームは、ほかの部員が使っています。'); };
   const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 
@@ -124,7 +124,7 @@ export function makeApi({ sql, storage, pepper, proxyKey, setupKey, argon }) {
         await t`delete from hako.devices where member = ${m.id}`; await note(t, m.id, '合言葉を再設定した'); return enter(t, q, m);
       });
     },
-    async logout(q) { if (q.token) await sql`delete from hako.devices where token_hash = ${await tokenHash(q.token)}`; q.cookie = ''; },
+    async logout(q) { if (q.token) await sql`delete from hako.devices where token_hash = ${await tokenHash(q.token)}`; q.give = ''; },
     async rename(q, { nick }) { const m = user(q); nick = nickText(nick); await freeNick(sql, nick, m.id); await sql.begin(async t => { await t`update hako.members set nick = ${nick} where id = ${m.id}`; await note(t, m.id, 'ニックネームを変えた'); }); },
     async repass(q, { old, pass }) {
       const m = user(q); passText(pass); await attempt([[`old:${m.id}`, 5]], () => verify(old, m.pass_hash), 'いまの合言葉が違います。'); const h = await hash(pass);
@@ -137,7 +137,7 @@ export function makeApi({ sql, storage, pepper, proxyKey, setupKey, argon }) {
         await t`update hako.members set active = false where id = ${m.id}`;
         const gone = await t`delete from hako.pins where member = ${m.id} returning path, thumb_path`; if (photos === 'delete') gone.push(...await t`delete from hako.shared where member = ${m.id} returning path, thumb_path`);
         await toss(t, gone.flatMap(r => [r.path, r.thumb_path])); await t`delete from hako.devices where member = ${m.id}`; await note(t, m.id, photos === 'delete' ? '写真箱をやめた（共有写真も消した）' : '写真箱をやめた（共有写真は残した）');
-      }); q.cookie = '';
+      }); q.give = '';
     },
 
     /* ---- しずくの家。本人の写真しか取り出せない ---- */
@@ -245,29 +245,32 @@ export function makeApi({ sql, storage, pepper, proxyKey, setupKey, argon }) {
     },
   };
 
-  /* ---- 受け口 ---- */
-  const json = (status, body, q) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...(q?.cookie !== undefined ? { 'set-cookie': `__Host-hako=${q.cookie}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${q.cookie ? DAYS * 86400 : 0}` } : {}) } });
+  /* ---- 受け口。写真箱の画面（origin）からの頼みだけを受ける ---- */
+  const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': origin, vary: 'origin' } });
   return async req => {
-    let q;
     try {
-      if (!await same(req.headers.get('x-proxy-key') || '', proxyKey)) return json(403, { error: 'ここからは入れません。' });
+      if (req.headers.get('origin') !== origin) return json(403, { error: 'ここからは入れません。' });
       if (req.method !== 'POST') return json(405, { error: 'POST だけ受け付けます。' });
       const name = new URL(req.url).pathname.split('/').pop(); if (!Object.hasOwn(A, name)) return json(404, { error: 'ありません。' });
       if (+(req.headers.get('content-length') || 0) > SIZE + THUMB + 8192) return json(413, { error: '写真が大きすぎます。' });
-      const token = /(?:^|;\s*)__Host-hako=([0-9a-f]{64})(?:;|$)/.exec(req.headers.get('cookie') || '')?.[1];
-      q = { ip: req.headers.get('x-client-ip') || '-', token, me: null };
+      let body, files = {};
+      try {
+        if ((req.headers.get('content-type') || '').startsWith('multipart/form-data')) { const f = await req.formData(); body = JSON.parse(f.get('json') || '{}'); files = { blob: f.get('blob'), thumb: f.get('thumb') }; } else body = JSON.parse(await req.text() || '{}');
+      } catch { no('送られた形が違います。'); }
+      if (!body || typeof body !== 'object' || Array.isArray(body)) no('送られた形が違います。');
+      // ログインの印は本文に入れて受け取る。Cookie を使わないので、よそのサイトに勝手に使われることがない
+      const { token: sent, ...args } = body, token = typeof sent === 'string' && /^[0-9a-f]{64}$/.test(sent) ? sent : null;
+      // cf-connecting-ip は Supabase の入り口が付ける物で、送り手には書き換えられない
+      const q = { ip: req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for')?.split(',')[0].trim() || '-', token, me: null };
       if (token) {
         const h = await tokenHash(token); [q.me = null] = await sql`select m.* from hako.devices d join hako.members m on m.id = d.member where d.token_hash = ${h} and m.active and d.last_used > current_date - ${DAYS}::int`;
-        if (q.me) { const r = await sql`update hako.devices set last_used = current_date where token_hash = ${h} and last_used < current_date - 6 returning 1`; if (r.length) q.cookie = token; }
+        if (q.me) await sql`update hako.devices set last_used = current_date where token_hash = ${h} and last_used < current_date - 6`;
       }
-      let args = {}, files = {};
-      if ((req.headers.get('content-type') || '').startsWith('multipart/form-data')) { const f = await req.formData(); args = JSON.parse(f.get('json') || '{}'); files = { blob: f.get('blob'), thumb: f.get('thumb') }; } else args = JSON.parse(await req.text() || '{}');
-      if (!args || typeof args !== 'object' || Array.isArray(args)) no('送られた形が違います。');
       const out = await A[name](q, args, files);
       const clean = sweep().catch(e => console.error(e)); globalThis.EdgeRuntime?.waitUntil ? EdgeRuntime.waitUntil(clean) : await clean;
-      return json(200, { ok: out ?? null }, q);
+      return json(200, { ok: out ?? null, ...(q.give !== undefined ? { token: q.give } : {}) });
     } catch (e) {
-      if (e instanceof Rule) return json(400, { error: e.message }, q);
+      if (e instanceof Rule) return json(400, { error: e.message });
       if (e?.message === 'pin_limit') return json(400, { error: `留められるのは${PINS}枚までです。` });
       if (e?.code === '23505' && e.constraint_name === 'members_nick') return json(400, { error: 'そのニックネームは、ほかの部員が使っています。' });
       if (e?.message === 'last_staff') return json(400, { error: '最後の一人の係は、外したり止めたりできません。' });

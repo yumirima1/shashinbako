@@ -1,11 +1,16 @@
+import { CONFIG } from './config.js';
 // 本番のデータ置き場。判定はすべてサーバーが行い、ここは頼むだけ。
-// ログインの印は、スクリプトから読めない Cookie に入っている。
+// ログインの印は、この端末の中（localStorage）に置く。
+const KEY = 'shashinbako.token', kept = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+let token = kept();
+const keep = t => { token = t || null; try { t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY); } catch { /* 保存できない端末では、閉じるまで有効 */ } };
 export class Rule extends Error {}
 async function call(name, args = {}, files) {
-  let body = JSON.stringify(args); const headers = {};
-  if (files) { const f = new FormData(); f.append('json', body); f.append('blob', files.blob, 'p.jpg'); f.append('thumb', files.thumb, 's.jpg'); body = f; } else headers['content-type'] = 'application/json';
-  let r, j; try { r = await fetch('/api/' + name, { method: 'POST', headers, body, credentials: 'same-origin' }); j = await r.json(); } catch { throw new Rule('つながりませんでした。電波のよい所で、もう一度ためしてください。'); }
-  if (!r.ok) throw new Rule(j.error || 'うまくいきませんでした。'); return j.ok;
+  let body = JSON.stringify({ ...args, token });
+  if (files) { const f = new FormData(); f.append('json', body); f.append('blob', files.blob, 'p.jpg'); f.append('thumb', files.thumb, 's.jpg'); body = f; }
+  let r, j; try { r = await fetch(CONFIG.api + '/' + name, { method: 'POST', body, credentials: 'omit' }); j = await r.json(); } catch { throw new Rule('つながりませんでした。電波のよい所で、もう一度ためしてください。'); }
+  if (!r.ok) throw new Rule(j.error || 'うまくいきませんでした。');
+  if (j.token !== undefined) keep(j.token); return j.ok;
 }
 const pic = ({ url, thumbUrl, ...p }) => ({ ...p, blob: url, thumb: thumbUrl });
 const get = async u => { const r = await fetch(u); if (!r.ok) throw new Rule('写真を取り出せませんでした。'); return r.blob(); };

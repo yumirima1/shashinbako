@@ -1,7 +1,7 @@
 // サーバー側の試験。画面を通さず直接頼んで、断られるべきものが断られるかを確かめる
 //   先に tests/run.sh を起動し、空のデータベースで: DB_URL=... node tests/api.mjs
 import fs from 'node:fs/promises'; import { execFileSync } from 'node:child_process';
-const BASE = 'http://localhost:8200', DIRECT = 'http://127.0.0.1:8000/api', STORE = 'http://127.0.0.1:9001/storage/v1';
+const BASE = 'http://localhost:8200', API = 'http://127.0.0.1:8000/api', STORE = 'http://127.0.0.1:9001/storage/v1';
 let bad = 0, n = 0; const is = (name, v, extra = '') => { n++; if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', name, extra); };
 // 撮影場所などの付帯情報を、試験用に付け足す
 const app1 = s => { const b = Buffer.from(s, 'latin1'); return Buffer.concat([Buffer.from([0xFF, 0xE1, (b.length + 2) >> 8, (b.length + 2) & 255]), b]); };
@@ -9,11 +9,11 @@ const plain = await fs.readFile(new URL('./photo.jpg', import.meta.url)), big = 
 class Client {
   constructor(ip) { this.ip = ip; }
   async raw(name, args = {}, files, over = {}) {
-    let body = JSON.stringify(args); const headers = { origin: BASE, 'x-test-ip': this.ip, ...(this.cookie ? { cookie: '__Host-hako=' + this.cookie } : {}), ...over.headers };
-    if (files) { body = new FormData(); body.append('json', JSON.stringify(args)); body.append('blob', new Blob([files[0]]), 'a.jpg'); body.append('thumb', new Blob([files[1]]), 'b.jpg'); }
-    const r = await fetch((over.base || BASE + '/api') + '/' + name, { method: 'POST', headers, body }), c = r.headers.get('set-cookie');
-    if (c) { this.setCookie = c; this.cookie = /__Host-hako=([^;]*)/.exec(c)[1]; }
-    return { status: r.status, ...(await r.json()) };
+    let body = JSON.stringify({ ...args, token: this.token }); const headers = { origin: BASE, 'cf-connecting-ip': this.ip, ...over.headers };
+    if (files) { const f = new FormData(); f.append('json', body); f.append('blob', new Blob([files[0]]), 'a.jpg'); f.append('thumb', new Blob([files[1]]), 'b.jpg'); body = f; }
+    const r = await fetch(API + '/' + name, { method: 'POST', headers, body: over.body ?? body }), j = await r.json(); if (j.token !== undefined) this.token = j.token;
+    this.allow = r.headers.get('access-control-allow-origin');
+    return { status: r.status, ...j };
   }
   async ok(name, args, files) { const r = await this.raw(name, args, files); if (r.error) throw new Error(`${name}: ${r.error}`); return r.ok; }
 }
@@ -25,7 +25,7 @@ const before = (await (await fetch(STORE + '/_list')).json()).length;
 // 入り口
 await refuse('準備の鍵が違う', guest, 'setup', { key: 'x', club: 'さんぽさんぽさんぽ', nick: 'a', pass: 'abcdefgh' }, null, '準備の鍵');
 await boss.ok('setup', { key: 'test-setup-key-0123', club: 'さんぽさんぽさんぽ', nick: 'かかり', pass: 'kakari-pass' });
-is('Cookie は HttpOnly・Secure・SameSite', /HttpOnly; Secure; SameSite=Strict/.test(boss.setCookie));
+is('ログインの印は長くてでたらめ', /^[0-9a-f]{64}$/.test(boss.token)); is('許すのは写真箱の画面だけ', boss.allow === BASE);
 await refuse('準備は一度だけ', guest, 'setup', { key: 'test-setup-key-0123', club: 'さんぽさんぽさんぽ', nick: 'b', pass: 'abcdefgh' }, null, 'もう終わって');
 await ann.ok('join', { club: 'さんぽさんぽさんぽ', nick: 'あん', pass: 'ann-pass-1' }); await bob.ok('join', { club: 'さんぽさんぽさんぽ', nick: 'ぼぶ', pass: 'bob-pass-1' });
 await refuse('部の合言葉が違う', guest, 'join', { club: 'ちがう', nick: 'x', pass: 'abcdefgh' }, null, '部の合言葉');
@@ -33,10 +33,10 @@ await refuse('短い合言葉', guest, 'join', { club: 'さんぽさんぽさん
 await refuse('名前の重なり', guest, 'join', { club: 'さんぽさんぽさんぽ', nick: 'あん', pass: 'abcdefgh' }, null, '使っています');
 const same = await Promise.all([1, 2, 3].map(i => new Client('10.0.1.' + i).raw('join', { club: 'さんぽさんぽさんぽ', nick: 'どうじ', pass: 'abcdefgh' }))); is('同じ名前を同時に登録しても一人だけ', same.filter(r => r.ok).length === 1);
 is('ログインなしの me は空', await guest.ok('me') === null);
-{ const r = await guest.raw('me', {}, null, { base: DIRECT }); is('中継ぎを通さないと入れない', r.status === 403); }
+is('こわれた本文', (await guest.raw('me', {}, null, { body: '{' })).status === 400);
 { const r = await ann.raw('me', {}, null, { headers: { origin: 'https://evil.example' } }); is('よそのサイトからは入れない', r.status === 403); }
 is('ない処理', (await ann.raw('constructor')).status === 404);
-is('こわれた印は無視', await (async () => { const c = new Client('10.0.0.9'); c.cookie = 'f'.repeat(64); return await c.ok('me') === null; })());
+is('こわれた印は無視', await (async () => { const c = new Client('10.0.0.9'); c.token = 'f'.repeat(64); return await c.ok('me') === null; })());
 // ログインなしで断る
 for (const a of ['pins', 'pin', 'label', 'edited', 'unpin', 'share', 'unshare', 'addNote', 'saveContest', 'stamp', 'saveSpot', 'rename', 'repass', 'leave', 'members', 'setMember', 'setClub', 'reports', 'closeReport', 'log', 'backup']) { const r = await guest.raw(a, { id: '00000000-0000-4000-8000-000000000000', checked: 'ok', words: 'x', name: 'x', url: 'https://a.jp', end: '2027-01-01', lat: 33.5, lon: 130.4, photos: 'keep', nick: 'z', old: 'x', pass: 'abcdefgh', club: 'abcdefgh' }); if (r.status !== 400 || !/ログイン|見つかりません/.test(r.error)) is('ログインなし ' + a, false, JSON.stringify(r)); } is('ログインなしの操作は全部断る', true);
 // 係だけ
@@ -82,5 +82,5 @@ const thief = new Client('10.9.9.9'), tr = await Promise.all(Array.from({ length
 await refuse('正しい合言葉でも休み中は入れない', thief, 'login', { nick: 'あん', pass: 'ann-pass-2' }, null, 'お休み'); await other.ok('login', { nick: 'あん', pass: 'ann-pass-2' }); is('本人は別の場所から入れる', true);
 // やめる
 await ann.ok('leave', { photos: 'delete' }); is('やめると写真も消える', (await guest.ok('shared')).length === 0 && await ann.ok('me') === null); execFileSync('psql', [process.env.DB_URL, '-qc', "update hako.trash set at = now() - interval '6 minutes'"]); await guest.ok('me'); const files = await (await fetch(STORE + '/_list')).json(); is('写真ファイルも残っていない', files.length === before, files.length - before);
-await chief.ok('logout'); is('ログアウト', await chief.ok('me') === null && /Max-Age=0/.test(chief.setCookie));
+await chief.ok('logout'); is('ログアウト', await chief.ok('me') === null && chief.token === '');
 console.log(`${n - bad} / ${n} 通過`); process.exit(bad ? 1 : 0);

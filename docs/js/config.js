@@ -1,6 +1,8 @@
 // 変えやすい決めごとは、すべてここに集める。
 
 export const CONFIG = {
+  // サーバーの住所。鍵ではないので、公開してよい
+  api: 'https://vfkvzrssuveepnspszqi.supabase.co/functions/v1/api',
   // 季節は日付で変える（月 → 季節）
   seasonOfMonth: { 1: 'fuyu', 2: 'fuyu', 3: 'haru', 4: 'haru', 5: 'haru', 6: 'natsu', 7: 'natsu', 8: 'natsu', 9: 'aki', 10: 'aki', 11: 'aki', 12: 'fuyu' },
   // 見本版。データをこの端末の中だけに置き、見本の写真や大会を入れておく

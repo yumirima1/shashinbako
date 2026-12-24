@@ -7,18 +7,17 @@
 ビルドは不要。フォルダを配信するだけで動く（`file://` では動かない）。
 
 ```
-python3 -m http.server 8000 --directory site
+python3 -m http.server 8000 --directory docs
 ```
 
 ## 中身
 
-- `site/`：画面。このフォルダだけが配信される
-- `functions/api/`：Cloudflare Pages の中継ぎ
+- `docs/`：画面。GitHub Pages がこのフォルダだけを配信する
 - `supabase/`：テーブルと権限（`migrations/`）、サーバーの処理（`functions/api/`）
 - `tools/restore.mjs`：控えを空の Supabase に戻す道具
 - `tests/`：手元で試すための一式
 
-`site/` の中：
+`docs/` の中：
 
 | ファイル | 役割 |
 |---|---|
@@ -53,25 +52,26 @@ python3 -m http.server 8000 --directory site
 - 権限、10枚、週に1枚、係の最後の一人は、サーバーとデータベースの両方で判定する
 - 合言葉は Argon2id で、データベースの外に置いた鍵も混ぜて保存する。続けて間違えると10分休みになる
 - 写真の付帯情報は、端末とサーバーで2回取り除く。写真の置き場所は非公開で、短い時間で切れるリンクで見せる
+- サーバーは、写真箱の画面からの頼みだけを受ける。ログインの印は端末の中（localStorage）に置き、サーバーには元に戻せない形でだけ残す。CSP で、よそのスクリプトは動かないようにしている
+- 同じ `github.io` の住所に置いたほかのページからは、端末の中の印が読める。信用できないページを同じアカウントの Pages に置かない
 
 ## 公開の手順
 
-鍵や合言葉は、リポジトリにも、チャットにも書かない。3つの鍵は `openssl rand -hex 32` などで別々に作り、パスワード管理に控える。
+鍵や合言葉は、リポジトリにも、チャットにも書かない。鍵は別々の長いでたらめな文字にし、パスワード管理に控える。
 
 1. Supabase で写真箱用のプロジェクトを作る（場所は東京）。
 2. このフォルダで `npx supabase login`、`npx supabase link --project-ref 番号`、`npx supabase db push` を順に動かす。
-3. Supabase の Edge Functions の Secrets に `PASS_PEPPER`、`PROXY_KEY`、`SETUP_KEY`（16文字以上）を入れ、`npx supabase functions deploy api` を動かす。`PASS_PEPPER` をなくすと、全員が合言葉を決め直すことになる。
-4. `site/js/config.js` の `preview` と `showSeasonSwitch` が `false` になっているか確かめる（`true` は、データを端末の中だけに置く見本用）。
-5. Cloudflare の Workers & Pages で、Pages のプロジェクトを GitHub から作る。ビルドコマンドは空、出力フォルダは `site`。
-6. Cloudflare の環境変数に、`API_URL`（`https://番号.supabase.co/functions/v1/api`）と、手順3と同じ `PROXY_KEY`（暗号化する方）を入れ、もう一度デプロイする。
-7. `https://できた住所/#junbi` を開き、準備の鍵、部の合言葉、自分の登録を入れる。
-8. 終わったら、Supabase の Secrets から `SETUP_KEY` を消す。
+3. Supabase の Edge Functions の Secrets に `PASS_PEPPER` と `SETUP_KEY`（16文字以上）を入れ、`npx supabase functions deploy api` を動かす。`PASS_PEPPER` をなくすと、全員が合言葉を決め直すことになる。
+4. 別の住所や別のプロジェクトで使う時は、`docs/js/config.js` の `api`、`docs/index.html` の CSP、Secrets の `SITE_ORIGIN` を合わせる。
+5. GitHub の Settings → Pages で、Branch を `main`、フォルダを `/docs` にして Save を押す。
+6. できた住所の後ろに `#junbi` を付けて開き、準備の鍵、部の合言葉、自分の登録を入れる。
+7. 終わったら、Supabase の Secrets から `SETUP_KEY` を消す。
 
 ## 続けていく時
 
 - Supabase の無料プランは、7日ほどほとんど使われないと止められることがある。その時は Supabase の管理画面から再開する。
 - 無料プランでは Supabase 側の控えをダウンロードできない。係が管理棟から月に1度ほど控えを取り、控えと鍵を別々の場所に置く。
-- 控えから戻す時は、空のプロジェクトで手順1から3まで進めてから `tools/restore.mjs` を使う（使い方はファイルの先頭）。その後、手順7を前と同じニックネームで行う。全員が「再設定」で合言葉を決め直す。
+- 控えから戻す時は、空のプロジェクトで手順1から3まで進めてから `tools/restore.mjs` を使う（使い方はファイルの先頭）。その後、手順6を前と同じニックネームで行う。全員が「再設定」で合言葉を決め直す。
 
 ## 手元で試す
 
@@ -79,5 +79,5 @@ python3 -m http.server 8000 --directory site
 
 ## まだ確かめていないこと
 
-- 本物の Supabase と Cloudflare での動き（手元では、写真置き場は代わりの物で試した）
+- 本物の Supabase でのログインと写真の保存（手元では、写真置き場は代わりの物で試した）
 - iPhone の Safari と Android の Chrome の実機

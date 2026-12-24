@@ -11,7 +11,7 @@ const api = makeApi({
   sql: postgres(env('SUPABASE_DB_URL'), { prepare: false, max: 2, idle_timeout: 20 }),
   storage: { url: `${env('SUPABASE_URL')}/storage/v1`, key: secret },
   pepper: env('PASS_PEPPER'),      // 合言葉に混ぜる鍵。データベースとは別の場所（Secrets）に置く
-  proxyKey: env('PROXY_KEY'),      // Cloudflare から来たことの印
+  origin: Deno.env.get('SITE_ORIGIN') || 'https://yumirima1.github.io', // 写真箱の画面がある所
   setupKey: Deno.env.get('SETUP_KEY'), // 最初の準備の時だけ置く
   argon: { hash: argon2id, verify: argon2Verify },
 });

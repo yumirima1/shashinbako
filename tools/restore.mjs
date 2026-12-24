@@ -3,7 +3,7 @@
 //   DB_URL=... SUPABASE_URL=... SECRET_KEY=... BACKUP_KEY=控えの鍵 node tools/restore.mjs 控え.json
 // 合言葉は控えに入っていないので、戻した後は全員に「再設定」の印が付く。
 import fs from 'node:fs/promises'; import { randomUUID } from 'node:crypto';
-import postgres from 'postgres'; import { unlock } from '../site/js/backup.js';
+import postgres from 'postgres'; import { unlock } from '../docs/js/backup.js';
 const { DB_URL, SUPABASE_URL, SECRET_KEY, BACKUP_KEY } = process.env, file = process.argv[2];
 if (!DB_URL || !SUPABASE_URL || !SECRET_KEY || !BACKUP_KEY || !file) { console.error('DB_URL、SUPABASE_URL、SECRET_KEY、BACKUP_KEY と、控えのファイルが要ります。'); process.exit(1); }
 const b = await unlock(await fs.readFile(file, 'utf8'), BACKUP_KEY); if (b.v !== 2) throw new Error('本番の写真箱の控えではありません。');
