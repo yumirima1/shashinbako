@@ -95,7 +95,7 @@ export class Town {
       vertexShader: 'varying float r; varying vec3 n,v; void main(){ r=uv.y; n=normalize(normalMatrix*normal); vec4 q=modelViewMatrix*vec4(position,1.); v=normalize(-q.xyz); gl_Position=projectionMatrix*q; }',
       fragmentShader: 'uniform float p; varying float r; varying vec3 n,v; void main(){ float e=pow(abs(dot(normalize(n),normalize(v))),1.6); float a=e*pow(r,2.2)*p; gl_FragColor=vec4(vec3(1.,.9,.58)*a,a); }' });
     for (const s of [1, -1]) { const c = new T.Mesh(new T.CylinderGeometry(.12, 1.5, 15, 28, 1, true).rotateZ(s * Math.PI / 2).translate(s * 7.6, 0, 0), this.beamMat); c.layers.set(1); this.lens.add(c); }
-    this.glow(0, 6.36, 0, 3.8, '#fff0b8', g, 1.15);
+    this.glow(0, 6.36, 0, 2.9, '#fff2b4', g, 1);
     const b = new Kit(); // 小舟
     b.geo('wood', new T.SphereGeometry(1, 20, 8, 0, 6.3, 1.57, 1.57).scale(1.15, .42, .42), 0, .3, 0, '#5e7f86'); b.box('wood', 1.9, .05, .56, 0, .24, 0, '#8d6a4a'); b.box('wood', .5, .42, .42, -.3, .28, 0, '#e8dfcd'); b.box('wood', .62, .05, .52, -.3, .7, 0, '#8d3a2c'); b.cyl('wood', .02, .03, 1.1, .3, .28, 0, '#4a382c', 6);
     this.boat = this.put(b, p.x + 1.9, -.92, 3.4, .5);
@@ -145,7 +145,7 @@ export class Town {
     k.in(1.05, .1, .1, 0, q => { q.cyl('metal', .13, .2, .3, 0, 0, 0, ir, 12); q.cyl('metal', .055, .075, 2.6, 0, .3, 0, ir, 12); q.cyl('metal', .1, .1, .06, 0, 1, 0, ir, 12); q.box('metal', .6, .035, .035, 0, 2.5, 0, ir); q.cyl('metal', .15, .1, .12, 0, 2.86, 0, ir, 12); q.cyl('bulb', .16, .11, .36, 0, 2.98, 0, '#ffcf92', 8); for (let i = 0; i < 4; i++) { const a = i * 1.571 + .785; q.box('metal', .025, .4, .025, Math.cos(a) * .15, 2.96, Math.sin(a) * .15, ir); } q.cyl('metal', .02, .25, .2, 0, 3.34, 0, ir, 8); q.ball('metal', .045, 0, 3.58, 0, ir); });
     // 自動販売機とポスト
     k.in(-2.1, .1, -.8, 0, q => { q.box('metal', .84, 1.75, .66, 0, 0, 0, '#a8b9b6', { b: .04 }); q.box('bulb', .68, .72, .02, 0, .9, .335, '#4d5a5c', { b: 0 }); for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) q.cyl('smooth', .035, .035, .15, -.27 + i * .108, .94 + r * .235, .37, ['#b9402f', '#e0c060', '#3f6f7a', '#e8e2d2', '#5b4030'][(i * 2 + r * 3) % 5], 8); q.box('smooth', .5, .16, .02, -.05, .25, .336, '#23262b'); q.box('smooth', .1, .3, .02, .3, .5, .336, '#d8d2c4'); });
-    this.put(k, p.x, 0, p.z); this.glow(p.x + 1.05, 3.26, p.z + .1, 2.6, '#ffc987', undefined, 1); this.glow(p.x - 2.1, 1.4, p.z - .4, 2, '#cfeaf0', undefined, .35);
+    this.put(k, p.x, 0, p.z); this.glow(p.x + 1.05, 3.26, p.z + .1, 2.4, '#ffdf9c', undefined, .9); this.glow(p.x - 2.1, 1.4, p.z - .4, 2, '#cfeaf0', undefined, .35);
     // サイコロ。目は左、右、まっすぐが2つずつ
     const face = w => canvasTex(256, 256, x => { x.fillStyle = '#efe4cb'; x.fillRect(0, 0, 256, 256); reseed(40 + w); for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(120,80,40,${rnd() * .07})`; x.fillRect(0, rnd() * 256, 256, 1 + rnd() * 4); } x.fillStyle = ['#2f6470', '#a63d2c', '#2b2a2e'][w]; x.save(); x.translate(128, 128); x.rotate([-Math.PI / 2, Math.PI / 2, 0][w]); x.beginPath(); x.moveTo(0, -84); x.lineTo(74, 2); x.lineTo(30, 2); x.lineTo(30, 82); x.lineTo(-30, 82); x.lineTo(-30, 2); x.lineTo(-74, 2); x.fill(); x.restore(); });
     const f = [0, 1, 2].map(w => new T.MeshStandardMaterial({ map: face(w), roughness: .42 }));
@@ -192,7 +192,7 @@ export class Town {
     for (const s of [-1, 1]) { k.box('wood', .16, 2.55, .16, s * 1.42, .1, 0, wd); k.box('stone', .32, .22, .32, s * 1.42, .1, 0, '#8d857a'); }
     k.box('wood', 2.72, 1.46, .1, 0, .78, 0, '#93714e'); k.box('wood', 2.9, .1, .18, 0, .7, .01, wd); k.box('wood', 2.9, .42, .18, 0, 2.22, .01, '#33281f');
     k.gable(3.1, .74, .3, 0, 2.66, 0, '#4a5258', wd, 'wood', .1);
-    for (const s of [-1, 1]) { k.tube('metal', [[s * .75, 2.5, .1], [s * .75, 2.9, .4], [s * .75, 2.88, .74], [s * .75, 2.76, .8]], .02, '#26272c', 14, 5); k.cyl('metal', .03, .15, .13, s * .75, 2.64, .8, '#26272c', 14); k.ball('bulb', .055, s * .75, 2.63, .8, '#ffe2b0'); this.glow(p.x + s * .75, 2.62, p.z + .82, 1.1, '#ffe0ac', undefined, .7); }
+    for (const s of [-1, 1]) { k.tube('metal', [[s * .75, 2.5, .1], [s * .75, 2.9, .4], [s * .75, 2.88, .74], [s * .75, 2.76, .8]], .02, '#26272c', 14, 5); k.cyl('metal', .03, .15, .13, s * .75, 2.64, .8, '#26272c', 14); k.ball('bulb', .055, s * .75, 2.63, .8, '#ffe2b0'); this.glow(p.x + s * .75, 2.62, p.z + .82, 1.1, '#ffecb4', undefined, .7); }
     const g = this.put(k, p.x, 0, p.z);
     sign(g, signTex(1024, 144, '#33281f', '#f0dfb6', [['掲示板', 92, .36, .54], ['大会', 58, .78, .56, 'sans']], { rust: .2 }), 2.66, .37, 0, 2.44, .105, { glow: .25 });
     this.postTex = canvasTex(1024, 548, x => {
@@ -230,7 +230,7 @@ export class Town {
     this.keySign = this.put(q, 0, 0, 0); this.keySign.position.set(p.x - 1.62, 4.62, 1); this.keySign.rotation.y = .5; this.keySign.children.forEach(m => { m.castShadow = false; m.matrixAutoUpdate = true; });
     sign(g, signTex(1024, 232, '#2a2c33', '#ecd9a8', [['管理棟', 132, .5, .54]], { rust: .3 }), 1.62, .36, 0, 2.75, .155, { glow: .3 });
     this.hands = [[.2, .035], [.3, .022]].map(([l, w]) => { const m = new T.Mesh(new T.BoxGeometry(w, l, .012).translate(0, l / 2 - .03, 0), new T.MeshStandardMaterial({ color: '#23222a', roughness: .5 })); m.position.set(p.x, 6.15, .03); this.root.add(m); return m; });
-    this.glow(p.x, 3.12, .62, 1.1, '#ffc27c', undefined, .8);
+    this.glow(p.x, 3.12, .62, 1.1, '#ffe0a0', undefined, .8);
   }
 
   back() {
@@ -298,12 +298,12 @@ export class Town {
       string([-11.6, 5.2, .22], [-6.8, 5.2, .22], .28, C); string([-1.2, 5.75, .3], [4.2, 5.75, .3], .35, C); string([10.9, 5.15, .2], [14.7, 5.15, .2], .26, C); string([6.2, .8, 1.02], [9, .8, 1.02], .06, C, .2, .026);
       for (const [x, y, z] of [[-7.71, 1.95, -.2], [1.5, 1.2, .4], [12.8, 1.72, .26]]) { k.geo('smooth', new T.TorusGeometry(.17, .055, 8, 22), x, y, z, '#2f5537'); for (let i = 0; i < 7; i++) k.ball('smooth', .025, x + Math.cos(i * .9) * .17, y + Math.sin(i * .9) * .17, z + .05, '#b0302a'); k.box('smooth', .14, .08, .03, x, y - .21, z + .05, '#b0302a'); }
       k.in(-2, .1, 1.9, 0, q => { q.cyl('wood', .09, .1, .4, 0, 0, 0, '#5d4a3f', 8); q.box('wood', .46, .24, .46, 0, 0, 0, '#8a5c3c'); for (let i = 0; i < 5; i++) q.geo('smooth', new T.ConeGeometry(.68 - i * .125, .62, 14), 0, .62 + i * .33, 0, i % 2 ? '#35603f' : '#2d5538'); for (let i = 0; i < 46; i++) { const t = i / 46, r = .66 * (1 - t) + .03, a = i * 2.4; q.ball(i % 4 ? 'bulb' : 'smooth', i % 4 ? .026 : .05, Math.cos(a) * r, .4 + t * 1.75, Math.sin(a) * r, i % 4 ? C[i % 5] : ['#b0302a', '#c9a04a'][i % 8 ? 1 : 0]); } for (let i = 0; i < 5; i++) q.box('bulb', .05, .24, .04, 0, 2.24, 0, '#ffd27a', { b: 0, r: [0, 0, i * 1.257] }); });
-      this.glow(-2, 1.5, 2, 2.6, '#ffb866', g, .5);
+      this.glow(-2, 1.5, 2, 2.4, '#ffdc94', g, .4);
       for (const [x, z, s, c] of [[-1.45, 2.2, .3, '#8a2f26'], [-1.75, 2.42, .22, '#caa254'], [-2.5, 2.3, .26, '#2f5a50']]) { k.box('smooth', s, s * .8, s, x, .1, z, c); k.box('smooth', s + .01, s * .8 + .01, s * .18, x, .1, z, '#efe2c4', { b: 0 }); k.box('smooth', s * .18, s * .8 + .01, s + .01, x, .1, z, '#efe2c4', { b: 0 }); }
     } else if (name === 'halloween') {
       const C = ['#ff8a2a', '#ffb347', '#a56ad0']; string([-11.6, 5.2, .22], [-6.8, 5.2, .22], .28, C); string([-1.2, 5.75, .3], [4.2, 5.75, .3], .35, C); string([10.9, 5.15, .2], [14.7, 5.15, .2], .26, C);
       for (const [x, z, s] of [[-7, .8, 1], [-6.6, 1.1, .7], [-3.6, 1.9, .8], [.3, .9, 1], [2.8, .95, .8], [6.4, 1.3, .9], [9, 1.35, 1.1], [11.7, 1, 1], [14, 1.1, .8]]) { for (let i = 0; i < 8; i++) { const a = i * .785; k.geo('smooth', new T.SphereGeometry(.2 * s, 12, 8).scale(.62, .82, .62), x + Math.cos(a) * .1 * s, .1 + .16 * s, z + Math.sin(a) * .1 * s, i % 2 ? '#d0641e' : '#db7526'); } k.cyl('wood', .02 * s, .035 * s, .12 * s, x, .1 + .3 * s, z, '#4d5a35', 6, [.2, 0, .2]);
-        for (const e of [-1, 1]) k.geo('bulb', new T.CircleGeometry(.04 * s, 3, Math.PI / 2), x + e * .07 * s, .1 + .2 * s, z + .225 * s, '#ffc04a'); k.box('bulb', .16 * s, .03 * s, .01, x, .1 + .1 * s, z + .22 * s, '#ffc04a', { b: 0 }); this.glow(x, .3 * s, z + .3 * s, .9 * s, '#ff9a3c', g, .7); }
+        for (const e of [-1, 1]) k.geo('bulb', new T.CircleGeometry(.04 * s, 3, Math.PI / 2), x + e * .07 * s, .1 + .2 * s, z + .225 * s, '#ffc04a'); k.box('bulb', .16 * s, .03 * s, .01, x, .1 + .1 * s, z + .22 * s, '#ffc04a', { b: 0 }); this.glow(x, .3 * s, z + .3 * s, .9 * s, '#ffb84a', g, .6); }
     } else if (name === 'shogatsu') {
       for (const [x, z, w] of [[-7.71, .75, .72], [1.5, 1, 1.05], [12.8, 1, .95]]) for (const s of [-1, 1]) k.in(x + s * w, .1, z, 0, q => { q.cyl('wood', .19, .19, .34, 0, 0, 0, '#c9a86a', 16); for (const y of [.08, .24]) q.geo('smooth', new T.TorusGeometry(.193, .018, 6, 20).rotateX(1.571), 0, y, 0, '#8a6a3c'); [[-.075, .72, .04], [.075, .6, .04], [0, .86, -.05]].forEach(([a, h, b]) => q.geo('smooth', new T.CylinderGeometry(.055, .055, h, 12).translate(0, 0, 0), a, .3 + h / 2, b, '#7f9a52').cyl('smooth', .054, .054, .012, a, .3 + h, b + .004, '#e6ddb0', 12, [.6, 0, 0])); for (let i = 0; i < 12; i++) { const a = i * .55; q.geo('smooth', new T.ConeGeometry(.05, .3, 5), Math.cos(a) * .15, .42, Math.sin(a) * .15, '#2f5537', [Math.sin(a) * .5, 0, -Math.cos(a) * .5]); } q.ball('smooth', .03, .1, .46, .16, '#b0302a'); q.ball('smooth', .03, -.06, .42, .19, '#b0302a'); });
       for (const [x, y, z] of [[-7.71, 1.98, .12], [1.5, 1.5, .5], [12.8, 2.36, .3]]) { k.geo('smooth', new T.TorusGeometry(.13, .035, 8, 20), x, y, z, '#d8bd7c'); for (const s of [-1, 0, 1]) k.box('smooth', .05, .2, .012, x + s * .08, y - .32, z + .01, '#f4efe2', { b: 0, r: [0, 0, s * .15] }); k.ball('smooth', .055, x, y - .06, z + .05, '#e08a2c'); }

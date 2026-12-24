@@ -204,7 +204,13 @@ async function showRecent(p) {
 }
 
 /* ==== 管理棟 ==== */
-const field = (id, label, attr = '', hint = '') => `<label class="field" for="${id}">${label}<input id="${id}" ${attr}>${hint ? `<small>${hint}</small>` : ''}</label>`;
+// 合言葉の欄には「見せる」を付ける。スマホは、伏せ字の欄だとひらがなを打てないため
+const peek = '<button type="button" class="peek" aria-pressed="false">見せる</button>';
+const field = (id, label, attr = '', hint = '') => `<div class="field"><label for="${id}">${label}</label><span><input id="${id}" ${attr}>${attr.includes('type="password"') ? peek : ''}</span>${hint ? `<small>${hint}</small>` : ''}</div>`;
+document.addEventListener('click', e => { const b = e.target.closest('.peek'); if (!b) return; const i = b.previousElementSibling, on = i.type === 'password'; i.type = on ? 'text' : 'password'; b.textContent = on ? '隠す' : '見せる'; b.setAttribute('aria-pressed', on); i.focus(); });
+// 部の合言葉は、はじめから見える欄にする（ひらがなでも打てる）
+const clubField = 'type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required';
+const newClub = clubField + ` minlength="${RULES.passMin}"`;
 const newPass = `autocomplete="new-password" type="password" minlength="${RULES.passMin}" required`;
 const val = (el, id) => el.querySelector('#' + id).value;
 const form = (el, fn) => { const f = el.querySelector('form'); f.onsubmit = e => { e.preventDefault(); run(f.querySelector('.main:not([type=button])'), fn); }; };
@@ -236,14 +242,14 @@ function login(el, next, mode = 'join') {
   const T = { join: 'はじめて', back: '前に登録した', renew: '再設定' };
   if (!CONFIG.preview && location.hash === '#junbi') T.setup = '準備';
   el.innerHTML = `<div class="narrow"><div class="tabs">${Object.entries(T).map(([k, n]) => `<button data-m="${k}" aria-pressed="${k === mode}">${n}</button>`).join('')}</div>${demo}<form>
-    ${{ join: '<p>最初の一回だけ、部の合言葉で入ります。次からこの端末では、何も聞かれません。</p>' + field('club', '部の合言葉', 'type="password" autocomplete="off" required') + field('nick', 'ニックネーム', 'maxlength="12" autocomplete="username" required', '共有した写真に出ます。本名は使わないでください。') + field('pass', '自分の合言葉', newPass, `${RULES.passMin}文字以上。機種変更の時に使います。`),
-    back: '<p>機種変更をした時は、ここから戻れます。</p>' + field('nick', 'ニックネーム', 'maxlength="12" autocomplete="username" required') + field('pass', '自分の合言葉', 'type="password" autocomplete="current-password" required') + '<p class="hint">自分の合言葉を忘れた時は、係の人に「再設定」を頼んでください。</p>',
-    renew: '<p>係の人が「再設定」の印を付けたら、ここで新しい合言葉を決められます。</p>' + field('club', '部の合言葉', 'type="password" autocomplete="off" required') + field('nick', 'ニックネーム', 'maxlength="12" autocomplete="username" required') + field('pass', '新しい自分の合言葉', newPass, `${RULES.passMin}文字以上`),
-    setup: '<p>写真箱を最初に開く時だけ使います。ここで登録した人が、最初の係になります。</p>' + field('key', '準備の鍵', 'type="password" autocomplete="off" required') + field('club', 'これから使う部の合言葉', newPass, `${RULES.passMin}文字以上`) + field('nick', 'ニックネーム', 'maxlength="12" autocomplete="username" required') + field('pass', '自分の合言葉', newPass, `${RULES.passMin}文字以上`) }[mode]}
+    ${{ join: '<p>最初の一回だけ、部の合言葉で入ります。次からこの端末では、何も聞かれません。</p>' + field('club', '部の合言葉', clubField, 'ひらがなでも入れられます。') + field('nick', 'ニックネーム', 'maxlength="12" autocomplete="username" required', '共有した写真に出ます。本名は使わないでください。') + field('pass', '自分の合言葉', newPass, `${RULES.passMin}文字以上。機種変更の時に使います。ひらがなは「見せる」を押すと打てます。`),
+    back: '<p>機種変更をした時は、ここから戻れます。</p>' + field('nick', 'ニックネーム', 'maxlength="12" autocomplete="username" required') + field('pass', '自分の合言葉', 'type="password" autocomplete="current-password" required', 'ひらがなは「見せる」を押すと打てます。') + '<p class="hint">自分の合言葉を忘れた時は、係の人に「再設定」を頼んでください。</p>',
+    renew: '<p>係の人が「再設定」の印を付けたら、ここで新しい合言葉を決められます。</p>' + field('club', '部の合言葉', clubField, 'ひらがなでも入れられます。') + field('nick', 'ニックネーム', 'maxlength="12" autocomplete="username" required') + field('pass', '新しい自分の合言葉', newPass, `${RULES.passMin}文字以上`),
+    setup: '<p>写真箱を最初に開く時だけ使います。ここで登録した人が、最初の係になります。</p>' + field('key', '準備の鍵', 'type="password" autocomplete="off" required') + field('club', 'これから使う部の合言葉', newClub, `${RULES.passMin}文字以上`) + field('nick', 'ニックネーム', 'maxlength="12" autocomplete="username" required') + field('pass', '自分の合言葉', newPass, `${RULES.passMin}文字以上`) }[mode]}
     <button class="main wide">${{ join: '登録して入る', back: '入る', renew: '決めて入る', setup: '写真箱を始める' }[mode]}</button></form></div>`;
   $$(el, '[data-m]').forEach(b => { b.onclick = () => { login(el, next, b.dataset.m); viewSetting(el); }; });
   form(el, async () => {
-    const v = { key: el.querySelector('#key')?.value, club: el.querySelector('#club')?.value, nick: val(el, 'nick'), pass: val(el, 'pass') };
+    const v = { key: el.querySelector('#key')?.value, club: el.querySelector('#club')?.value.trim(), nick: val(el, 'nick'), pass: val(el, 'pass') };
     const m = await store[{ join: 'join', back: 'login', renew: 'renew', setup: 'setup' }[mode]](v);
     await changed(); await go(next?.room || 'office', next?.view, next?.data); toast(`${m.nick}さん、ようこそ。`);
   });
@@ -309,7 +315,7 @@ async function staffRoom(el, me) {
   const [ms, rs, lg] = [await store.members(), await store.reports(), await store.log()];
   inner(el, '係の引き出し', `<section><h4>気になる写真の知らせ</h4>${rs.length ? `<ul class="cards">${rs.map(r => `<li class="rep"><img src="${src(r.photo.thumb)}" alt="知らせのあった写真"><div><p><b>${esc(r.why)}</b></p><p>${esc(r.photo.nick)}さんの写真　${jpDate(r.at)}</p><div class="row wrap"><button class="main" data-kill="${r.photo.id}">写真を消す</button><button class="sub" data-done="${r.id}">問題なし</button></div></div></li>`).join('')}</ul>` : '<p class="hint">いまは知らせがありません。</p>'}</section>
     <section><h4>部員</h4><ul class="lines mem">${ms.map(m => `<li><b>${esc(m.nick)}</b><span>${[m.staff && '係', !m.active && '利用停止中', m.reset && '再設定待ち'].filter(Boolean).join('・')}</span><button class="sub" data-mem="${m.id}">変える</button></li>`).join('')}</ul></section>
-    <section class="narrow"><h4>部の合言葉を変える</h4><form id="fc">${field('club', '新しい部の合言葉', newPass, '年度替わりや、外に漏れた時に変えます。もう登録した部員には影響しません。')}<button class="main">変える</button></form></section>
+    <section class="narrow"><h4>部の合言葉を変える</h4><form id="fc">${field('club', '新しい部の合言葉', newClub, '年度替わりや、外に漏れた時に変えます。もう登録した部員には影響しません。')}<button class="main">変える</button></form></section>
     <section class="narrow"><h4>控えをダウンロード</h4><p>記録と共有写真を、暗号化した1つのファイルにします。留めた写真は入りません。</p><form id="fb">${field('key', '控えの鍵', 'type="password" autocomplete="off" minlength="12" required', '12文字以上。忘れると、誰にも開けません。控えとは別の場所に書いておいてください。')}<button class="main">控えをダウンロード</button></form></section>
     <section><h4>操作の記録</h4><ul class="log">${lg.map(l => `<li><span>${jpDate(l.at).slice(5)} ${clock(l.at)}</span>${esc(l.nick)}　${esc(l.what)}</li>`).join('')}</ul></section>`);
   const re = () => go('office', 'staff');
@@ -320,7 +326,7 @@ async function staffRoom(el, me) {
     const v = await ask(`${m.nick}さん`, '合言葉の再設定は、本人から頼まれた時だけ付けてください。', [['reset', '合言葉の「再設定」の印を付ける'], ['staff', m.staff ? '係から外す' : '係にする'], ['active', m.active ? '利用を止める' : '利用を再開する'], ['', 'やめる']]);
     if (!v) return; await store.setMember(m.id, { [v]: v === 'reset' ? true : !m[v] }); await changed(); await (await store.me())?.staff ? re() : go('office');
   }); });
-  el.querySelector('#fc').onsubmit = e => { e.preventDefault(); run(e.submitter, async () => { await store.setClub(val(el, 'club')); await re(); toast('部の合言葉を変えました。'); }); };
+  el.querySelector('#fc').onsubmit = e => { e.preventDefault(); run(e.submitter, async () => { await store.setClub(val(el, 'club').trim()); await re(); toast('部の合言葉を変えました。'); }); };
   el.querySelector('#fb').onsubmit = e => { e.preventDefault(); run(e.submitter, async () => { const f = await lock(await store.backup(), val(el, 'key')); await photo.saveToDevice(f, `shashinbako-hikae-${today()}.json`); toast('控えを保存しました。'); }); };
 }
 

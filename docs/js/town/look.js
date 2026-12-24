@@ -7,7 +7,7 @@ const TIMES = { // 空の上・中・地平、日の光の色・強さ・向き�
   asa: { sky: ['#6a9dc8', '#a9cbd8', '#f3dcbc'], sun: ['#ffdcae', 3.3, [-.75, .5, .62]], amb: ['#bcd3e6', '#8a7a68', 1.25], lamp: .22, fog: '#d8d6cb', exp: 1, star: 0 },
   hiru: { sky: ['#3a7db8', '#74abd0', '#b4d3dc'], sun: ['#fff1d8', 3.9, [-.42, .95, .62]], amb: ['#c4dcf0', '#9a8c78', 1.35], lamp: .04, fog: '#b4d0da', exp: 1.12, star: 0 },
   yugata: { sky: ['#4a5f86', '#c39c8a', '#fcc28a'], sun: ['#ffb074', 4.4, [.85, .34, .55]], amb: ['#98a0d0', '#7a5f58', 1.5], lamp: .62, fog: '#c7a096', exp: 1.18, star: .12 },
-  yoru: { sky: ['#0a1024', '#16203c', '#34395a'], sun: ['#8fa8dc', 1.05, [-.5, .85, .5]], amb: ['#5468a8', '#2c2638', 1.25], lamp: 1, fog: '#222c50', exp: 1.3, star: 1 },
+  yoru: { sky: ['#07131f', '#0f2738', '#234252'], sun: ['#93bcd6', 1.05, [-.5, .85, .5]], amb: ['#4c7796', '#2a2a30', 1.25], lamp: 1, fog: '#193543', exp: 1.3, star: 1 },
 };
 const SKIES = { hare: [1, 0, 0, 1], kumori: [.34, .72, 0, .55], ame: [.16, .9, 1, .3], yuki: [.26, .85, .12, .45] }; // 日の光、雲、濡れ、影の濃さ
 export const TIME_NAME = { asa: '朝', hiru: '昼', yugata: '夕方', yoru: '夜' }, SKY_NAME = { hare: '晴れ', kumori: 'くもり', ame: '雨', yuki: '雪' };
@@ -81,7 +81,7 @@ export class Look {
       void main(){ vec4 b=texture2D(tB,uv0); float k=max(coc(dist(uv0)),b.a*.9); vec2 e=(uv0-.5); vec2 ca=e*dot(e,e)*.006; vec3 s=vec3(texture2D(tS,uv0+ca).r,texture2D(tS,uv0).g,texture2D(tS,uv0-ca).b);
         vec3 c=mix(s,b.rgb,smoothstep(.06,.34,k)); if(aoOn>.5){ float o=0.; for(int i=0;i<4;i++) o+=texture2D(tA,uv0+(vec2(i%2,i/2)-.5)*px*4.).r; c*=mix(1.,o*.25,.8); }
         c+=texture2D(tG,uv0).rgb*.62; c*=ex*(1.-.42*smoothstep(.2,.75,dot(e,e)*1.5)); c=aces(c*.82);
-        float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.1); c=mix(c,c*vec3(1.05,1.,.93),.8); c=mix(vec3(.012,.011,.018),vec3(.99,.98,.955),c);
+        float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.1); c=mix(c,c*vec3(1.05,1.,.93),.8); c=mix(vec3(.011,.0125,.0145),vec3(.99,.98,.955),c);
         c=pow(c,vec3(1./2.2)); float g=h(floor(gl_FragCoord.xy/1.3)+fract(t)*91.)-.5; c+=g*.042*(1.-l*.55); c*=1.-dark; gl_FragColor=vec4(c,1.); }`);
     this.quad = new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)).setAttribute('uv', new T.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2)), this.pOut); this.quad.frustumCulled = false; this.qs = new T.Scene(); this.qs.add(this.quad); this.qc = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   }
@@ -98,7 +98,7 @@ export class Look {
     this.sun.color.copy(grey(a.sun[0], cloud * .6)); this.sun.intensity = a.sun[1] * sunK; const d = new T.Vector3(...a.sun[2]).normalize(); this.sun.target.position.set(1, 1, 0); this.sun.position.copy(this.sun.target.position).addScaledVector(d, 40); this.sun.shadow.intensity = shade < 1 ? .35 + shade * .5 : 1;
     const c = this.sun.shadow.camera; c.left = -20; c.right = 20; c.top = 9.5; c.bottom = -9.5; c.near = 8; c.far = 75; c.updateProjectionMatrix();
     this.hemi.color.copy(grey(a.amb[0], cloud * .5)); this.hemi.groundColor.set(a.amb[1]); this.hemi.intensity = a.amb[2] * (1 + cloud * .25);
-    this.scene.fog.color.copy(grey(a.fog, cloud * .7)); this.haze = wet ? 46 : 60; this.town.hills.forEach((h, i) => h.material.color.copy(this.scene.fog.color).lerp(new T.Color(time === 'yoru' ? '#0d1222' : '#3d5058'), [.55, .28][i]));
+    this.scene.fog.color.copy(grey(a.fog, cloud * .7)); this.haze = wet ? 46 : 60; this.town.hills.forEach((h, i) => h.material.color.copy(this.scene.fog.color).lerp(new T.Color(time === 'yoru' ? '#081620' : '#3d5058'), [.55, .28][i]));
     U.snow.value = sky === 'yuki' ? 1 : 0; U.wet.value = wet; this.lamp = Math.min(1, a.lamp + cloud * (time === 'yoru' ? 0 : .22)); this.town.lamps(this.lamp); this.points.forEach(l => { l.intensity = l.userData.p * (this.lamp * this.lamp * .9 + this.lamp * .1); l.visible = this.lamp > .1; });
     this.pOut.uniforms.ex.value = a.exp; U.reflOn.value = wet > .5 && this.level > 1 ? 1 : 0;
     this.envFloor.color.set(time === 'yoru' ? '#1a1820' : '#6d655c'); this.env?.dispose(); this.env = this.pm.fromScene(this.envScene, .03, .1, 120); this.scene.environment = this.env.texture; this.scene.environmentIntensity = time === 'yoru' ? .5 : .55;
