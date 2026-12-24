@@ -1,10 +1,12 @@
 import { clean } from './jpeg.js';
+import { prepared } from '../../../docs/js/themes.js';
 
 // 写真箱のサーバー側。誰が何をできるか、枚数の上限、写真の情報の取り除きは、すべてここで判定する。
 // 画面からの申告（部員の番号など）は信じず、ログインの印から部員を決める。
 
-const PINS = 10, SIZE = 300 * 1024, SIDE = 1600, THUMB = 60 * 1024, PASS = 8, LOCK = 10, DAYS = 180;
+const PINS = 10, SIZE = 300 * 1024, SIDE = 1600, THUMB = 60 * 1024, PASS = 8, LOCK = 10, DAYS = 180, WAIT = 3;
 const TAGS = ['花', '風景', '空', '海', '街', '人', 'いきもの', '食べもの', '夜', '光', '季節', 'モノクロ'];
+const KINDS = ['海', '見晴らし', '花と緑', '水辺', '橋', '神社とお寺', '歴史', '街とアート'];
 export class Rule extends Error {}
 const no = m => { throw new Rule(m); };
 const enc = new TextEncoder();
@@ -86,6 +88,20 @@ export function makeApi({ sql, storage, pepper, origin, setupKey, argon }) {
   const note = (t, m, what) => t`insert into hako.log (member, what) values (${m}, ${what})`;
   async function enter(t, q, m) { const token = hex(crypto.getRandomValues(new Uint8Array(32))); await t`insert into hako.devices (token_hash, member) values (${await tokenHash(token)}, ${m.id})`; q.give = token; return pub(m); }
   const freeNick = async (t, nick, self = null) => { const [x] = await t`select 1 from hako.members where lower(nick) = lower(${nick}) and id is distinct from ${self}`; if (x) no('そのニックネームは、ほかの部員が使っています。'); };
+  const MONDAY = sql`date_trunc('week', now() at time zone 'Asia/Tokyo')::date`;
+  // 今週のお題。まだ決まっていなければ、先週までに部員が足したものを古い順に使い、なければ用意したものを使う
+  async function odai(again = false) {
+    const get = async t => (await t`select w.week::text, w.words, m.nick from hako.weeks w left join hako.members m on m.id = w.member where week = ${MONDAY}`)[0];
+    const now = await get(sql); if (now && !again) return now;
+    return sql.begin(async t => {
+      await t`select pg_advisory_xact_lock(7318)`; const old = await get(t); if (old && !again) return old;
+      const [{ monday }] = await t`select ${MONDAY}::text monday`;
+      const [x] = await t`delete from hako.themes where id = (select id from hako.themes where at < ${MONDAY}::timestamp at time zone 'Asia/Tokyo' order by at limit 1) returning words, member`;
+      let words = x?.words; for (let i = 0; !words || (!x && words === old?.words); i++) words = prepared(monday, i);
+      await t`insert into hako.weeks (week, words, member) values (${monday}, ${words}, ${x?.member ?? null}) on conflict (week) do update set words = excluded.words, member = excluded.member`;
+      return get(t);
+    });
+  }
   const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 
   const A = {
@@ -135,7 +151,7 @@ export function makeApi({ sql, storage, pepper, origin, setupKey, argon }) {
       const m = user(q); if (!['keep', 'delete'].includes(photos)) no('共有した写真を残すか消すかを選んでください。');
       await sql.begin(async t => {
         await t`update hako.members set active = false where id = ${m.id}`;
-        const gone = await t`delete from hako.pins where member = ${m.id} returning path, thumb_path`; if (photos === 'delete') gone.push(...await t`delete from hako.shared where member = ${m.id} returning path, thumb_path`);
+        await t`delete from hako.themes where member = ${m.id}`; const gone = await t`delete from hako.pins where member = ${m.id} returning path, thumb_path`; if (photos === 'delete') gone.push(...await t`delete from hako.shared where member = ${m.id} returning path, thumb_path`);
         await toss(t, gone.flatMap(r => [r.path, r.thumb_path])); await t`delete from hako.devices where member = ${m.id}`; await note(t, m.id, photos === 'delete' ? '写真箱をやめた（共有写真も消した）' : '写真箱をやめた（共有写真は残した）');
       }); q.give = '';
     },
@@ -168,17 +184,17 @@ export function makeApi({ sql, storage, pepper, origin, setupKey, argon }) {
     async shared(q) {
       const m = q.me, rows = await sql`select s.*, m.nick from hako.shared s join hako.members m on m.id = s.member order by shared_at desc`, ns = await sql`select n.*, m.nick from hako.notes n join hako.members m on m.id = n.member order by at`;
       const L = await links(rows.flatMap(r => [r.path, r.thumb_path]), 3600), can = by => !!m && (by === m.id || m.staff);
-      return rows.map(r => ({ id: r.id, at: ms(r.shared_at), nick: r.nick, tags: r.tags, edited: r.edited, mine: r.member === m?.id, can: can(r.member), url: L.get(r.path), thumbUrl: L.get(r.thumb_path), notes: ns.filter(n => n.photo === r.id).map(n => ({ id: n.id, text: n.words, nick: n.nick, at: ms(n.at), can: can(n.member) })) }));
+      return rows.map(r => ({ id: r.id, at: ms(r.shared_at), nick: r.nick, tags: r.tags, edited: r.edited, theme: r.theme, mine: r.member === m?.id, can: can(r.member), url: L.get(r.path), thumbUrl: L.get(r.thumb_path), notes: ns.filter(n => n.photo === r.id).map(n => ({ id: n.id, text: n.words, nick: n.nick, at: ms(n.at), can: can(n.member) })) }));
     },
     async shareLeft(q) { const m = user(q), [r] = await sql`select exists (select 1 from hako.shared where member = ${m.id} and week = date_trunc('week', now() at time zone 'Asia/Tokyo')::date) used, (date_trunc('week', now() at time zone 'Asia/Tokyo') + interval '7 days') at time zone 'Asia/Tokyo' as next`; return { can: !r.used, next: ms(r.next) }; },
-    async share(q, { id: p, checked }) {
+    async share(q, { id: p, checked, theme }) {
       const m = user(q); if (!['ok', 'agree'].includes(checked)) no('載せる前の確認をしてください。');
       const get = t => t`select * from hako.pins where id = ${id(p)} and member = ${m.id} for update`, [o] = await get(sql);
       if (!o) no('写真が見つかりません。'); if (o.maybe) no('「大会に出すかも」の写真は公開できません。'); if (!(await A.shareLeft(q)).can) no('共有は週に1枚です。次の月曜から、また共有できます。');
-      const paths = await copy('shared', [o.path, o.thumb_path]);
+      const words = theme ? (await odai()).words : '', paths = await copy('shared', [o.path, o.thumb_path]);
       return sql.begin(async t => {
         const [now] = await get(t); if (!now || now.path !== o.path) no('写真が変わりました。もう一度ためしてください。'); if (now.maybe) no('「大会に出すかも」の写真は公開できません。');
-        const [s] = await t`insert into hako.shared (member, path, thumb_path, tags, edited) values (${m.id}, ${paths[0]}, ${paths[1]}, ${now.tags}, ${now.edited}) on conflict (member, week) do nothing returning id`;
+        const [s] = await t`insert into hako.shared (member, path, thumb_path, tags, edited, theme) values (${m.id}, ${paths[0]}, ${paths[1]}, ${now.tags}, ${now.edited}, ${words}) on conflict (member, week) do nothing returning id`;
         if (!s) no('共有は週に1枚です。次の月曜から、また共有できます。');
         await using(t, paths); await note(t, m.id, checked === 'agree' ? '写真を共有した（写っている人の了解あり）' : '写真を共有した'); return { id: s.id };
       });
@@ -191,6 +207,23 @@ export function makeApi({ sql, storage, pepper, origin, setupKey, argon }) {
       if (!(await sql`select 1 from hako.shared where id = ${id(p)}`).length) no('写真が見つかりません。');
       await sql`insert into hako.reports (photo, why) select ${p}, ${why} where (select count(*) from hako.reports where photo = ${p} and not done) < 5`;
     },
+
+    /* ---- 毎週のお題 ---- */
+    async theme(q) {
+      const m = q.me, now = await odai(), wait = m ? await sql`select t.id, t.words, t.member, m.nick from hako.themes t join hako.members m on m.id = t.member order by t.at` : [], past = await sql`select week::text, words from hako.weeks where week < ${now.week}::text::date order by week desc limit 12`;
+      return { week: now.week, words: now.words, nick: now.nick, wait: wait.map(w => ({ id: w.id, words: w.words, nick: w.nick, mine: w.member === m.id, can: w.member === m.id || m.staff })), past };
+    },
+    async addTheme(q, { words }) {
+      const m = user(q); words = text(words, 24, 'お題');
+      await sql.begin(async t => {
+        await t`select 1 from hako.members where id = ${m.id} for update`;
+        if ((await t`select 1 from hako.themes where member = ${m.id}`).length >= WAIT) no(`順番を待てるお題は、一人${WAIT}つまでです。`);
+        if ((await t`select 1 from hako.themes where words = ${words}`).length) no('同じお題が、もう順番を待っています。');
+        await t`insert into hako.themes (member, words) values (${m.id}, ${words})`; await note(t, m.id, 'お題を足した');
+      });
+    },
+    async delTheme(q, { id: x }) { const [o] = await sql`select member from hako.themes where id = ${id(x)}`; if (!o) return; const m = owns(q, o.member); await sql.begin(async t => { await t`delete from hako.themes where id = ${x}`; await note(t, m.id, 'お題を消した'); }); },
+    async nextTheme(q) { const m = staff(q); await odai(true); await note(sql, m.id, '今週のお題を変えた'); },
 
     /* ---- 風の発着場 ---- */
     async contests(q) {
@@ -211,13 +244,13 @@ export function makeApi({ sql, storage, pepper, origin, setupKey, argon }) {
     async stamp(q, { id: c, on }) { const m = user(q); if (!on) await sql`delete from hako.stamps where contest = ${id(c)} and member = ${m.id}`; else if (!(await sql`insert into hako.stamps (contest, member) select id, ${m.id} from hako.contests where id = ${id(c)} on conflict (contest, member) do update set at = hako.stamps.at returning 1`).length) no('大会が見つかりません。'); },
 
     /* ---- 背伸びする塔。現在位置は送られてこない ---- */
-    async spots(q) { const m = q.me; return (await sql`select * from hako.spots order by name`).map(s => ({ id: s.id, name: s.name, note: s.note, lat: s.lat, lon: s.lon, can: !!m && (s.member === m.id || m.staff) })); },
+    async spots(q) { const m = q.me; return (await sql`select * from hako.spots order by name`).map(s => ({ id: s.id, name: s.name, note: s.note, kind: s.kind, lat: s.lat, lon: s.lon, can: !!m && (s.member === m.id || m.staff) })); },
     async saveSpot(q, s) {
       const m = user(q); if (!(typeof s.lat === 'number' && typeof s.lon === 'number' && s.lat > 33.41 && s.lat < 33.74 && s.lon > 130.04 && s.lon < 130.53)) no('地図の中から、場所を選んでください。');
-      const v = [text(s.name, 30, '名前'), text(s.note, 80, 'ひとこと', false), +s.lat.toFixed(5), +s.lon.toFixed(5)];
+      const v = [text(s.name, 30, '名前'), text(s.note, 80, 'ひとこと', false), +s.lat.toFixed(5), +s.lon.toFixed(5), KINDS.includes(s.kind) ? s.kind : ''];
       await sql.begin(async t => {
-        if (s.id) { const [o] = await t`select member from hako.spots where id = ${id(s.id)} for update`; if (!o) no('スポットが見つかりません。'); owns(q, o.member); await t`update hako.spots set name = ${v[0]}, note = ${v[1]}, lat = ${v[2]}, lon = ${v[3]} where id = ${s.id}`; await note(t, m.id, 'スポットを直した'); }
-        else { await t`insert into hako.spots (member, name, note, lat, lon) values (${m.id}, ${v[0]}, ${v[1]}, ${v[2]}, ${v[3]})`; await note(t, m.id, 'スポットを登録した'); }
+        if (s.id) { const [o] = await t`select member from hako.spots where id = ${id(s.id)} for update`; if (!o) no('スポットが見つかりません。'); owns(q, o.member); await t`update hako.spots set name = ${v[0]}, note = ${v[1]}, lat = ${v[2]}, lon = ${v[3]}, kind = ${v[4]} where id = ${s.id}`; await note(t, m.id, 'スポットを直した'); }
+        else { await t`insert into hako.spots (member, name, note, lat, lon, kind) values (${m.id}, ${v[0]}, ${v[1]}, ${v[2]}, ${v[3]}, ${v[4]})`; await note(t, m.id, 'スポットを登録した'); }
       });
     },
     async delSpot(q, { id: s }) { const [o] = await sql`select member from hako.spots where id = ${id(s)}`; if (!o) return; const m = owns(q, o.member); await sql.begin(async t => { await t`delete from hako.spots where id = ${s}`; await note(t, m.id, 'スポットを消した'); }); },
@@ -239,9 +272,9 @@ export function makeApi({ sql, storage, pepper, origin, setupKey, argon }) {
     // 控え。留めた写真と合言葉のハッシュは入れない。暗号化は係の端末で行い、鍵はサーバーに送らない
     async backup(q) {
       const me = staff(q); await note(sql, me.id, '控えをダウンロードした');
-      const [members, shared, notes, contests, stamps, spots, reports, log] = await Promise.all([sql`select id, nick, staff, active, created_at from hako.members`, sql`select * from hako.shared order by shared_at`, sql`select * from hako.notes`, sql`select id, member, name, ends::text, theme, url, tags from hako.contests`, sql`select * from hako.stamps`, sql`select * from hako.spots`, sql`select * from hako.reports`, sql`select at, member, what from hako.log order by id`]);
+      const [members, shared, notes, contests, stamps, spots, reports, log, themes, weeks] = await Promise.all([sql`select id, nick, staff, active, created_at from hako.members`, sql`select * from hako.shared order by shared_at`, sql`select * from hako.notes`, sql`select id, member, name, ends::text, theme, url, tags from hako.contests`, sql`select * from hako.stamps`, sql`select * from hako.spots`, sql`select * from hako.reports`, sql`select at, member, what from hako.log order by id`, sql`select * from hako.themes`, sql`select week::text, words, member from hako.weeks`]);
       const L = await links(shared.flatMap(r => [r.path, r.thumb_path]), 3600);
-      return { v: 2, at: Date.now(), members, shared: shared.map(({ path, thumb_path, week, ...r }) => ({ ...r, week: undefined, url: L.get(path), thumbUrl: L.get(thumb_path) })), notes, contests, stamps, spots, reports, log };
+      return { v: 2, at: Date.now(), members, shared: shared.map(({ path, thumb_path, week, ...r }) => ({ ...r, week: undefined, url: L.get(path), thumbUrl: L.get(thumb_path) })), notes, contests, stamps, spots, reports, log, themes, weeks };
     },
   };
 

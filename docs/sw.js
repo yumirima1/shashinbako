@@ -1,0 +1,61 @@
+// tools/sw.mjs が作る。手で直さない
+const VERSION = 'd6a60394461c', MAPS = 'map-b99fa1ac4a45', FILES = {
+ "css/style.css": "966679f8802ea49f3d3ee68b3210b0f423f67b6a0f49465b4e75d5ae8247eb3a",
+ "img/care.jpg": "b68f2dd5acee2d888ee61b2a254b6ad03fe37c53abe50bd6c99fc62a69311d99",
+ "img/contest.jpg": "d8244f859f0160fa930ed5f8acc9bc35f358dd8e3051f770e6d216e5a5730b0f",
+ "img/dice.jpg": "692ddd23190fe6b80ed45ae005432ad467aadb18c992f6c8b184c390d87f529b",
+ "img/icon-180.png": "7d9691b5f1ee39c30ad2203a465acba3861e8810bd487e824f546daa6b75a5ab",
+ "img/icon-48.png": "e54fc243d48f4a97749852eda2eab580f0c81372ca7356991381b08938897db3",
+ "img/icon.svg": "7360f49a2a9fa5b3c725fe842e5bcc2db78eb28eb887e696d87e10c9b6367bf2",
+ "img/office.jpg": "2e9b121b25b54ac97f1503c9774b88f6f18f93878f41ed22909437f3c238f9d8",
+ "img/share.jpg": "3fc8367393dd39312bc5357cac1feb1c9ab465dabc71c493ff8a0ac993220b8d",
+ "img/spot.jpg": "fe53258c197b25a1d72b0395660d473a1aec8e7e80e5b156c97c62ec141c8844",
+ "index.html": "7da1527af2b370e8a0d2d80faf245c17bfd56e61a18cf2b9fabbc3a38ddfcdf5",
+ "js/backup.js": "b6d8fb48eacedbf757caf6846b3da4eae15931d85850d0970a181093c4a37353",
+ "js/config.js": "bb84a85bc0fcd8594e37c3d62f55bef304ca1755dc0ad5fdb1f2e20c938e577c",
+ "js/dice.js": "0eea5acb15d59ccad0f35b5d9339acc7b7c261172ef9c466e2be98ed063945b2",
+ "js/guide.js": "b1f0b65caee548f217a0f36c61aad3bdf4e110633a25aadc677548deab44df81",
+ "js/main.js": "fe1827419eda7a2fc47c2f8acd4e86c8c05f1d1cb1f17e359a14025cdcb209aa",
+ "js/map.js": "a8f58155c140df0c872bcd94e19614d4cb3b1f86bccdd97f8d5f93e3304e9ebd",
+ "js/moment.js": "fa6fe770f48940d0ed09a4740beab194869bc8ae2af2a4c04d87b17d76091618",
+ "js/photo.js": "ce8143f0bc5fcf04a29a2ba9cc0f47e460b6eeb46f5201a23e41984807e4c2a7",
+ "js/recent.js": "840432e6f9e0909cc07fc02dec6fa6127be6454cc8ef95320e901fe507e92209",
+ "js/rooms.js": "c8723746fe81890f62c88ead62faf31d5754cb4adf28fc95237d1ceab83b00a8",
+ "js/spot-candidates.js": "89dd8ca6de264a0562fa1bb3fb027e7680eb76173e6570fbc1b882776169bbed",
+ "js/store-remote.js": "b64c14a2a4fe10088fd86f4d2145b5d05a4b30591c5fd3301136b639419bfc20",
+ "js/store.js": "a6cc856737acc31084823a91d7a3868b7b94ebdaadff80634652e41192499355",
+ "js/themes.js": "1a934c84ab1d5bafe758f175ff8369f0e03040e93a38237b5773dcb3b604beff",
+ "js/tilt.js": "f184ee02f58a168f8fd7fa1e3924c60baa11e428ab7b2c343be31056cdd2cfd5",
+ "js/time.js": "90290d317ea2f55d20435923129fb5390661394553b43336127a8b30e11f4cdc",
+ "js/town/kit.js": "9ebcd71e754c67ec9930855b6ba835bf2dc7746ffb7d811748f20467807efb0c",
+ "js/town/look.js": "5600de88c6dbe214abba0dc1c4c87f4d66c42b978a28b7fb8510c99f6f6568e0",
+ "js/town/tex.js": "12a8c0885c60d02612c29623d21d6662106312ef0971d2a7f352d4dfe006030d",
+ "js/town/town.js": "8c8ec1360eef01d555c9182a76f613be3e576f3a8cc0e6357924fbc53e05768a",
+ "js/town/view.js": "1b2edfec61478c2aa63321ebd7c1ce63c80dfcf9603ca339271107775b6ccb1b",
+ "js/ui.js": "8cd776f3569bb9584df5d95c7147c9d171ecaf5e9cfc6aaa222f0e56ad2c42db",
+ "js/update.js": "6a5876b8108866f0df6cc132ca09dbbc58391ab2b0fbbe3fc6e022076d8c3fe9",
+ "js/vendor/three.core.min.js": "61ba0df005b05991361d040d8ff670e1aadfd0ce7aeebd1fdb0725957a8957de",
+ "js/vendor/three.module.min.js": "e2b5ee6bccd38fd6d8a2428546b83c5f2426d84b152ef82be8055556e3b40eb6"
+};
+const NAME = 'site-' + VERSION, url = f => new URL(f === 'index.html' ? './' : f, self.registration.scope).href, BY = new Map(Object.keys(FILES).map(f => [url(f), f]));
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''), hash = async r => hex(await crypto.subtle.digest('SHA-256', await r.arrayBuffer()));
+
+// 全部のファイルが、この版のものだと確かめられた時だけ成功にする。1つでも違えば今までの版のまま使い、次に開いた時にやり直す
+self.addEventListener('install', e => e.waitUntil((async () => {
+  const to = await caches.open(NAME), olds = (await caches.keys()).filter(k => k.startsWith('site-') && k !== NAME), todo = Object.entries(FILES);
+  const one = async ([f, h]) => {
+    const u = url(f); if (await to.match(u)) return;
+    for (const k of olds) { const r = await (await caches.open(k)).match(u); if (r && await hash(r.clone()) === h) return to.put(u, r); }
+    const r = await fetch(u, { cache: 'no-cache', credentials: 'omit' }); if (!r.ok || await hash(r.clone()) !== h) throw new Error('まだそろっていません：' + f);
+    await to.put(u, r);
+  };
+  await Promise.all(Array.from({ length: 6 }, async () => { while (todo.length) await one(todo.shift()); }));
+})()));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(k => (k.startsWith('site-') && k !== NAME) || (k.startsWith('map-') && k !== MAPS)).map(k => caches.delete(k))))));
+self.addEventListener('message', e => { if (e.data === 'switch') e.waitUntil(self.skipWaiting()); });
+self.addEventListener('fetch', e => {
+  const q = e.request, u = new URL(q.url), scope = self.registration.scope; if (q.method !== 'GET' || !u.href.startsWith(scope)) return; // サーバーへの頼みや写真には触らない
+  u.search = u.hash = ''; const key = u.href === scope + 'index.html' ? scope : u.href;
+  if (BY.has(key)) return e.respondWith(caches.open(NAME).then(c => c.match(key)).then(r => r || fetch(q)));
+  if (key.startsWith(scope + 'map/')) e.respondWith(caches.open(MAPS).then(async c => { const had = await c.match(key); if (had) return had; const r = await fetch(q); if (r.ok) c.put(key, r.clone()).catch(() => {}); return r; }));
+});

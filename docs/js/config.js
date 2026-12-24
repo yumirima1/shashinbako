@@ -16,6 +16,8 @@ export const CONFIG = {
 };
 
 export const RULES = { pins: 10, longSide: 1600, bytes: 300 * 1024, thumb: 480, thumbBytes: 60 * 1024, tries: 5, lockMinutes: 10, passMin: 8 };
+// スポットの種類と、地図での色。サーバー（core.js の KINDS）とそろえる
+export const KINDS = [['海', '#6fc0dc'], ['見晴らし', '#f0a868'], ['花と緑', '#93cc7e'], ['水辺', '#8fa8ea'], ['橋', '#d9c3a0'], ['神社とお寺', '#ec7f6a'], ['歴史', '#d8b84e'], ['街とアート', '#d99ac9'], ['', '#efe6d6']];
 export const TAGS = ['花', '風景', '空', '海', '街', '人', 'いきもの', '食べもの', '夜', '光', '季節', 'モノクロ'];
 
 // 街の並び。左から順に、撮る物と、開く機能

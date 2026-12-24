@@ -1,17 +1,17 @@
-import { CONFIG, RULES, TAGS } from './config.js';
+import { CONFIG, RULES, TAGS, KINDS } from './config.js';
 import { store } from './store.js';
 import { esc, src, toast, run, sheet, ask, chips, picked } from './ui.js';
 import * as photo from './photo.js';
 import { lock } from './backup.js';
 import { CANDIDATES } from './spot-candidates.js';
-import { paperMap } from './map.js';
+import { drawMap } from './map.js';
 import * as recent from './recent.js';
 import { sunset, clock, jpDate, daysLeft, seasonBox, today } from './time.js';
 
 // 建物の中。どの部屋も (部屋の要素, 行き先, 受け取った値) で組み立てる。
 // go(部屋, 画面, 値) で移動、changed() で街の絵に反映する。
-let go, changed, setView, isTiles, motion, took;
-export function setupRooms(o) { ({ go, changed, setView, isTiles, motion, took } = o); }
+let go, changed, setView, isTiles, motion, took, guide;
+export function setupRooms(o) { ({ go, changed, setView, isTiles, motion, took, guide } = o); }
 const $$ = (el, q) => [...el.querySelectorAll(q)];
 const icon = {
   edit: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h7M15 6h1M4 14h1M9 14h7"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg>',
@@ -129,16 +129,34 @@ async function editor(p, keep) {
 
 /* ==== アパート：共有 ==== */
 async function hill(el) {
-  const all = await store.shared(), boxes = new Map();
+  const [all, t, me] = await Promise.all([store.shared(), store.theme(), store.me()]), boxes = new Map(), ours = all.filter(p => p.theme === t.words && today(p.at) >= t.week);
   for (const p of all) { const b = seasonBox(p.at); boxes.has(b.key) || boxes.set(b.key, { ...b, list: [] }); boxes.get(b.key).list.push(p); }
-  el.innerHTML = `<div class="bar"><p class="count">灯っている窓 <b>${all.length}</b></p><button class="main" data-share>${icon.plus}共有する</button></div>` +
-    ([...boxes.values()].map(b => `<section class="box ${b.season}"><h3>${b.name}<small>${b.list.length}枚</small></h3><div class="grid">${b.list.map(p => `<button data-id="${p.id}"><img loading="lazy" src="${src(p.thumb)}" alt="${esc(p.nick)}さんの写真"><span>${esc(p.nick)}</span></button>`).join('')}</div></section>`).join('') || '<div class="empty"><p>まだ写真がありません。最初の窓を灯してみませんか。</p></div>');
+  const pics = l => `<div class="grid">${l.map(p => `<button data-id="${p.id}"><img loading="lazy" src="${src(p.thumb)}" alt="${esc(p.nick)}さんの写真${p.theme ? '、お題「' + esc(p.theme) + '」' : ''}"><span>${esc(p.nick)}</span></button>`).join('')}</div>`;
+  el.innerHTML = `<section class="odai"><p>今週のお題<span>${jpDate(t.week).slice(5)}から1週間${t.nick ? `・${esc(t.nick)}さんが足したお題` : ''}</span></p><h3>${esc(t.words)}</h3>${ours.length ? pics(ours) : '<p class="hint">このお題の写真は、まだありません。最初の1枚を待っています。</p>'}<div class="row wrap"><button class="main" data-share>${icon.plus}写真を共有する</button><button class="sub" data-odai>お題を足す・見る</button></div></section>
+    <div class="bar"><p class="count">灯っている窓 <b>${all.length}</b></p></div>` +
+    ([...boxes.values()].map(b => `<section class="box ${b.season}"><h3>${b.name}<small>${b.list.length}枚</small></h3>${pics(b.list)}</section>`).join('') || '<div class="empty"><p>まだ写真がありません。最初の窓を灯してみませんか。</p></div>');
   el.querySelector('[data-share]').onclick = () => go('office', 'share');
+  el.querySelector('[data-odai]').onclick = () => run(null, () => odai(all, me));
   $$(el, '[data-id]').forEach(b => { b.onclick = () => showShared(b.dataset.id); });
+}
+// お題を足す。足したものは、次の週から古い順に使われる
+async function odai(all, me) {
+  const t = await store.theme(), n = w => all.filter(p => p.theme === w).length;
+  const v = await sheet(`<h3>みんなのお題</h3><p>毎週月曜に、新しいお題に替わります。部員が足したお題を古い順に使い、ない週はこちらで用意したお題が出ます。</p>
+    ${me ? '<form class="note"><label for="odai">お題を足す</label><div class="row"><input id="odai" maxlength="24" required autocomplete="off" placeholder="例：水たまり"><button class="main">足す</button></div></form><p class="hint">一人3つまで、順番を待てます。人をからかうお題や、危ない所へ行くお題は足さないでください。</p>' : '<p class="hint">お題は、ログインした部員が足せます。</p><button class="sub" data-login>管理棟でログインする</button>'}
+    ${t.wait.length ? `<h4>順番を待っているお題</h4><ul class="lines">${t.wait.map(w => `<li><b>${esc(w.words)}</b><span>${esc(w.nick)}</span>${w.can ? `<button class="sub" data-del="${w.id}">消す</button>` : ''}</li>`).join('')}</ul>` : ''}
+    ${me?.staff ? `<button class="plain" data-next>今週のお題「${esc(t.words)}」を別のものに替える（係だけ）</button>` : ''}
+    ${t.past.length ? `<h4>これまでのお題</h4><ul class="lines">${t.past.map(w => `<li><b>${esc(w.words)}</b><span>${jpDate(w.week)}${n(w.words) ? `・写真${n(w.words)}枚` : ''}</span></li>`).join('')}</ul>` : ''}`, (d, close) => {
+    d.querySelector('form')?.addEventListener('submit', e => { e.preventDefault(); run(e.submitter, async () => { await store.addTheme(d.querySelector('#odai').value); close('again'); toast('お題を足しました。'); }); });
+    $$(d, '[data-del]').forEach(b => { b.onclick = () => run(b, async () => { await store.delTheme(b.dataset.del); close('again'); }); });
+    const l = d.querySelector('[data-login]'), x = d.querySelector('[data-next]'); if (l) l.onclick = () => close('login'); if (x) x.onclick = () => close('next');
+  });
+  if (v === 'again') return odai(all, me); if (v === 'login') return go('office', 'login', { room: 'share' });
+  if (v === 'next' && await ask('今週のお題を替える？', `「${t.words}」をやめて、次のお題にします。`, [['y', '替える', 'main'], ['', 'やめる']])) { await store.nextTheme(); await changed(); await go('share'); toast('お題を替えました。'); }
 }
 async function showShared(id) {
   const p = (await store.shared()).find(x => x.id === id), me = await store.me(); if (!p) return go('share');
-  const again = await sheet(`<img class="big" src="${src(p.blob)}" alt="${esc(p.nick)}さんの写真"><p class="meta"><b>${esc(p.nick)}</b>　${jpDate(p.at)}${p.edited ? '・編集済み' : ''}</p>
+  const again = await sheet(`<img class="big" src="${src(p.blob)}" alt="${esc(p.nick)}さんの写真"><p class="meta"><b>${esc(p.nick)}</b>　${jpDate(p.at)}${p.edited ? '・編集済み' : ''}${p.theme ? `<br>お題「${esc(p.theme)}」` : ''}</p>
     <ul class="notes">${p.notes.map((n, i) => `<li class="n${i % 4}"><p>${esc(n.text)}</p><span>${esc(n.nick)}</span>${n.can ? `<button data-del="${n.id}">はがす</button>` : ''}</li>`).join('')}</ul>
     ${me ? '<form class="note"><label for="word">付箋でひとこと</label><div class="row"><input id="word" maxlength="60" required autocomplete="off"><button class="main">貼る</button></div></form>' : '<p class="hint">付箋は、ログインした部員が貼れます。</p>'}
     <div class="row wrap"><button class="sub" data-care>この写真が気になる</button>${p.can ? '<button class="sub" data-rm>この写真を消す</button>' : ''}</div>`,
@@ -173,27 +191,56 @@ let here = null; // 現在位置。この変数の中だけに置き、保存も
 export const place = () => here;
 const metres = (a, b, c, d) => { const r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return [Math.hypot(x, y) * 6371e3, (Math.atan2(x, y) / r + 360) % 360]; };
 export async function nearest() { return here && (await store.spots()).map(s => ({ ...s, m: metres(...here, s.lat, s.lon) })).sort((a, b) => a.m[0] - b.m[0]); }
+const inArea = (a, o) => a > 33.41 && a < 33.74 && o > 130.04 && o < 130.53, far = m => m < 1000 ? Math.round(m / 10) * 10 + 'm' : (m / 1000).toFixed(m < 1e4 ? 1 : 0) + 'km';
+const DIR = ['北', '北東', '東', '南東', '南', '南西', '西', '北西'], tone = k => (KINDS.find(x => x[0] === k) || KINDS.at(-1))[1];
+let kind = null, exact = false; // 選んでいる種類と、here が現在位置かどうか（地図でさわった所なら false）
 async function tower(el) {
-  const spots = await store.spots(), near = await nearest() || spots;
-  const set = sunset(...(here || [33.59, 130.38])), left = Math.round((set - Date.now()) / 6e4);
-  el.innerHTML = `<p class="sun">${left > 0 ? `日没まで <b>${left >= 60 ? Math.floor(left / 60) + '時間' : ''}${left % 60}分</b><span>日の入り ${clock(set)}</span>` : `今日の日の入りは <b>${clock(set)}</b> でした`}</p>
-    <div class="two"><div><button class="main wide" data-gps>いまいる所から探す</button><p class="hint" id="gps">地図をさわって、場所を選ぶこともできます。現在位置は保存しません。</p><div id="map"></div></div>
-    <div><div class="bar"><h3>${here ? '近いスポット' : 'スポット'}</h3><button class="sub" data-add>${icon.plus}登録する</button></div><ul class="cards">${near.map(s => `<li class="spot" id="s-${s.id}">${s.m ? `<div class="way"><svg viewBox="0 0 40 40" style="transform:rotate(${s.m[1]}deg)" aria-hidden="true"><path d="M20 5L31 33L20 27L9 33Z"/></svg><b>${s.m[0] < 1000 ? Math.round(s.m[0] / 10) * 10 + 'm' : (s.m[0] / 1000).toFixed(1) + 'km'}</b><small>${['北', '北東', '東', '南東', '南', '南西', '西', '北西'][Math.round(s.m[1] / 45) % 8]}</small></div>` : ''}<div><h3>${esc(s.name)}</h3><p>${esc(s.note)}</p><div class="row wrap">${link(`https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lon}`, '地図アプリで見る')}${s.can ? `<button class="plain" data-edit="${s.id}">直す</button>` : ''}</div></div></li>`).join('')}</ul>${OSM}</div></div>`;
-  const at = (lat, lon) => { here = [lat, lon]; tower.view = lon > 130.29 && lat > 33.535 ? 'city' : lon < 130.26 ? 'ito' : 'all'; changed(); go('spot'); };
-  const map = paperMap(el.querySelector('#map'), spots, { onpick: at, view: tower.view, onspot: s => { const li = el.querySelector('#s-' + s.id); li.scrollIntoView({ block: 'center' }); li.classList.remove('flash'); void li.offsetWidth; li.classList.add('flash'); } });
-  if (here) map.mark(...here);
-  el.querySelector('#map').addEventListener('click', e => { if (e.target.dataset.z) tower.view = e.target.dataset.z; });
-  const g = el.querySelector('[data-gps]'), msg = el.querySelector('#gps');
-  g.onclick = () => run(g, () => new Promise(ok => {
-    if (!navigator.geolocation) { msg.textContent = 'この端末では位置情報を使えません。地図をさわって、場所を選んでください。'; return ok(); }
-    msg.textContent = 'いまいる所を調べています…';
-    navigator.geolocation.getCurrentPosition(p => {
-      const { latitude: a, longitude: o } = p.coords; ok();
-      if (a > 33.41 && a < 33.74 && o > 130.04 && o < 130.53) at(a, o); else msg.textContent = 'いまいる所は、糸島から福岡空港までの範囲の外です。地図から場所を選んでください。';
-    }, () => { msg.textContent = '位置情報を使えませんでした。地図をさわって、場所を選んでください。'; ok(); }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
-  }));
-  el.querySelector('[data-add]').onclick = () => go('office', 'addspot');
-  $$(el, '[data-edit]').forEach(b => { b.onclick = () => go('office', 'addspot', spots.find(s => s.id === b.dataset.edit)); });
+  const spots = await store.spots(), kinds = KINDS.filter(([k]) => k && spots.some(s => s.kind === k));
+  el.innerHTML = `<p class="sun"></p>
+    <div class="two"><div><div class="kinds" role="group" aria-label="種類"><button data-k="">すべて</button>${kinds.map(([k, c]) => `<button data-k="${k}" style="--k:${c}"><i></i>${k}</button>`).join('')}</div><div id="map"></div><div id="picked" aria-live="polite"></div><p class="hint" id="gps">現在位置は、この端末の中だけで使います。保存も送信もしません。</p></div>
+    <div><div class="bar"><h3 id="near"></h3><button class="sub" data-add>${icon.plus}登録する</button></div><ul class="cards"></ul><button class="sub wide" data-more>もっと見る</button>${OSM}</div></div>`;
+  const q = s => el.querySelector(s), msg = q('#gps'); let most = 12, map, watch = null;
+  const list = () => spots.filter(s => !kind || s.kind === kind), sorted = () => here ? list().map(s => ({ ...s, m: metres(...here, s.lat, s.lon) })).sort((a, b) => a.m[0] - b.m[0]) : list();
+  const way = s => s.m ? `<div class="way"><svg viewBox="0 0 40 40" style="transform:rotate(${s.m[1]}deg)" aria-hidden="true"><path d="M20 5L31 33L20 27L9 33Z"/></svg><b>${far(s.m[0])}</b><small>${DIR[Math.round(s.m[1] / 45) % 8]}</small></div>` : '';
+  const act = s => `${link(`https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lon}`, '行き方を見る')}${s.can ? `<button class="plain" data-edit="${s.id}">直す</button>` : ''}`, tag = s => s.kind ? `<span class="kind" style="--k:${tone(s.kind)}"><i></i>${esc(s.kind)}</span>` : '';
+  const fill = () => {
+    const l = sorted(), set = sunset(...(here || [33.59, 130.38])), left = Math.round((set - Date.now()) / 6e4);
+    q('.sun').innerHTML = left > 0 ? `日没まで <b>${left >= 60 ? Math.floor(left / 60) + '時間' : ''}${left % 60}分</b><span>日の入り ${clock(set)}</span>` : `今日の日の入りは <b>${clock(set)}</b> でした`;
+    q('#near').textContent = here ? exact ? '近いスポット' : '選んだ所から近いスポット' : `スポット ${l.length}か所`;
+    q('.cards').innerHTML = l.slice(0, most).map(s => `<li class="spot">${way(s)}<div><button class="name" data-spot="${s.id}">${esc(s.name)}</button>${tag(s)}${s.note ? `<p>${esc(s.note)}</p>` : ''}</div></li>`).join('') || '<li class="empty">この種類のスポットは、まだありません。</li>';
+    q('[data-more]').hidden = l.length <= most; $$(el, '[data-k]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === (kind || '')));
+  };
+  const card = s => { q('#picked').innerHTML = s ? `<div class="spot">${way(s)}<div><h3>${esc(s.name)}</h3>${tag(s)}${s.note ? `<p>${esc(s.note)}</p>` : ''}<div class="row wrap">${act(s)}</div></div></div>` : ''; };
+  const pick = id => sorted().find(s => s.id === id);
+  const near = () => { fill(); changed(); };
+  map = drawMap(q('#map'), list(), {
+    onspot: s => card(pick(s.id)),
+    onpick: (a, o) => { if (exact || !inArea(a, o)) return card(); here = [a, o]; map.mark(a, o); card(); near(); },
+    onlocate: b => run(b, () => locate(true)),
+  });
+  if (here) exact ? map.me(...here, here.wide) : map.mark(...here);
+  // 許可をもらうと、歩いている間も点が付いてくる。この部屋を出たら止める
+  function locate(show) {
+    if (!navigator.geolocation) { msg.textContent = 'この端末では位置情報を使えません。地図をさわって、場所を選んでください。'; return; }
+    if (show) msg.textContent = 'いまいる所を調べています…'; if (watch !== null) navigator.geolocation.clearWatch(watch);
+    return new Promise(done => {
+      let first = true, at = null;
+      watch = navigator.geolocation.watchPosition(p => {
+        if (!el.isConnected || !el.closest('dialog')?.open) { if (!first) { navigator.geolocation.clearWatch(watch); return; } }
+        const { latitude: a, longitude: o, accuracy: w } = p.coords; done(); if (!first && document.hidden) return;
+        if (!inArea(a, o)) { msg.textContent = 'いまいる所は、糸島から福岡空港までの範囲の外です。地図をさわって、場所を選んでください。'; navigator.geolocation.clearWatch(watch); return; }
+        here = [a, o]; here.wide = w; exact = true; map.me(a, o, w, first && show); msg.textContent = '現在位置は、この端末の中だけで使います。保存も送信もしません。';
+        if (first || metres(...at, a, o)[0] > 40) { at = [a, o]; near(); } first = false;
+      }, e => { done(); if (first) msg.textContent = e.code === 1 ? '位置情報が許可されていません。地図をさわって場所を選べます。使う時は、iPhoneなら「設定」→「アプリ」→「Safari」→「位置情報」を「確認」か「許可」にしてください。' : '位置を調べられませんでした。空の見える所で、もう一度ためしてください。'; navigator.geolocation.clearWatch(watch); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 20000 });
+    });
+  }
+  // 前に許した端末では、ボタンを押さなくても現在位置を出す
+  navigator.permissions?.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') locate(!here); }).catch(() => {});
+  $$(el, '[data-k]').forEach(b => { b.onclick = () => { kind = b.dataset.k || null; most = 12; map.list(list()); card(); fill(); }; });
+  q('[data-more]').onclick = () => { most += 20; fill(); };
+  el.addEventListener('click', e => { const n = e.target.closest('[data-spot]'), d = e.target.closest('[data-edit]'); if (d) return go('office', 'addspot', spots.find(s => s.id === d.dataset.edit)); if (n) { const s = pick(n.dataset.spot); map.show(spots.find(x => x.id === s.id)); card(s); q('#map').scrollIntoView({ block: 'start', behavior: 'smooth' }); } });
+  q('[data-add]').onclick = () => go('office', 'addspot');
+  fill();
 }
 
 /* ==== 最近撮ったもの ==== */
@@ -258,12 +305,12 @@ function viewSetting(el) {
   m.innerHTML = '<h4>街の動き</h4><div class="tabs"><button type="button" data-g="1">動かす</button><button type="button" data-g="">止める</button></div><p class="hint">スマホの傾きや指の動きに合わせて、街がほんの少しだけ動きます。傾きの値は、保存も送信もしません。</p>' + (took() ? `<p class="hint">今回の起動：${took()}</p>` : '') + '<p class="src">街の天気：<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a>（CC BY 4.0）。福岡市の天気だけを聞き、現在位置は送りません。</p>';
   const mk = () => $$(m, '[data-g]').forEach(b => b.setAttribute('aria-pressed', !!b.dataset.g === motion.on()));
   $$(m, '[data-g]').forEach(b => { b.onclick = async () => { await motion.set(!!b.dataset.g); mk(); toast(motion.on() ? '街が少し動くようにしました。' : '街の動きを止めました。'); }; });
-  mk(); s.append(m); el.append(s);
+  mk(); s.append(m); const h = document.createElement('button'); h.type = 'button'; h.className = 'sub'; h.textContent = '最初の案内をもう一度見る'; h.onclick = guide; s.append(h); el.append(s);
 }
 async function office(el, view, data) { await officeView(el, view, data); if (!view || view === 'login') viewSetting(el); }
 async function officeView(el, view = '', data) {
   const me = await store.me();
-  if (!me) return login(el, view === 'login' ? data : view ? { room: 'office', view, data } : null);
+  if (!me) return login(el, view === 'login' ? data : view ? { room: 'office', view, data } : null, data?.mode);
   if (view === 'login') return data?.room ? go(data.room, data.view, data.data) : drawers(el, me);
   return ({ share: shareView, addspot: spotForm, addcontest: contestForm, me: myself, staff: staffRoom }[view] || drawers)(el, me, data);
 }
@@ -294,21 +341,21 @@ async function drawers(el, me) {
   $$(el, '[data-v]').forEach(b => { b.onclick = () => go('office', b.dataset.v); });
 }
 async function shareView(el, me, data) {
-  const list = await store.pins(), w = await store.shareLeft();
-  inner(el, '写真を共有する', `<p>${w.can ? '今週は、あと1枚共有できます。' : `今週の1枚は、もう共有しました。次は${jpDate(w.next.getTime())}（月）からです。`}共有した写真は、ログインしていない人も見られます。</p>${list.length ? `<div class="grid pick">${list.map((p, i) => `<label${p.maybe ? ' class="off"' : ''}><input type="radio" name="p" value="${p.id}"${p.maybe || !w.can ? ' disabled' : ''}${data?.id === p.id && w.can && !p.maybe ? ' checked' : ''}><img src="${src(p.thumb)}" alt="${i + 1}枚目">${p.maybe ? '<em class="m">大会かも</em>' : ''}</label>`).join('')}</div><button class="main wide"${w.can ? '' : ' disabled'}>この写真を共有する</button>` : '<div class="empty"><p>先に、写真店で写真を留めてください。</p><button class="main" data-care>写真店へ</button></div>'}`);
+  const [list, w, t] = await Promise.all([store.pins(), store.shareLeft(), store.theme()]);
+  inner(el, '写真を共有する', `<p>${w.can ? '今週は、あと1枚共有できます。' : `今週の1枚は、もう共有しました。次は${jpDate(w.next.getTime())}（月）からです。`}共有した写真は、ログインしていない人も見られます。</p>${list.length ? `<div class="grid pick">${list.map((p, i) => `<label${p.maybe ? ' class="off"' : ''}><input type="radio" name="p" value="${p.id}"${p.maybe || !w.can ? ' disabled' : ''}${data?.id === p.id && w.can && !p.maybe ? ' checked' : ''}><img src="${src(p.thumb)}" alt="${i + 1}枚目">${p.maybe ? '<em class="m">大会かも</em>' : ''}</label>`).join('')}</div><label class="check"><input type="checkbox" id="odai-in"${w.can ? '' : ' disabled'}><span>今週のお題「${esc(t.words)}」で撮った写真</span></label><button class="main wide"${w.can ? '' : ' disabled'}>この写真を共有する</button>` : '<div class="empty"><p>先に、写真店で写真を留めてください。</p><button class="main" data-care>写真店へ</button></div>'}`);
   const c = el.querySelector('[data-care]'); if (c) { c.onclick = () => go('care'); return; }
   const b = el.querySelector('.main.wide');
   b.onclick = () => run(b, async () => {
     const id = el.querySelector('[name=p]:checked')?.value; if (!id) throw new Error('共有する写真を選んでください。');
-    const p = list.find(x => x.id === id);
+    const p = list.find(x => x.id === id), themed = el.querySelector('#odai-in').checked;
     const a = await sheet(`<h3>載せる前に、よく見てください</h3><img class="big" src="${src(p.blob)}" alt="共有する写真"><p>人の顔、名札、制服、家の近くが分かるものは、写っていませんか？</p><div class="col"><button class="main" data-v="ok">どれも写っていない</button><button class="sub" data-v="agree">人が写っているが、本人の了解を取った</button><button class="sub" data-v="stop">写っている・自信がない</button></div>`, (d, close) => $$(d, '[data-v]').forEach(x => { x.onclick = () => close(x.dataset.v); }));
     if (a === 'stop') return toast('共有をやめました。編集の切り抜きで、写っている所を外すこともできます。');
     if (!a) return;
     if (a === 'agree' && !await ask('名札、制服、家の近くは？', '人のほかに、名札、制服、家の近くが分かるものは写っていませんか？', [['y', '写っていない', 'main'], ['', '写っている・自信がない']])) return toast('共有をやめました。');
-    await store.share(id, a); await changed(); await go('share'); toast('窓がひとつ灯りました。');
+    await store.share(id, a, themed); await changed(); await go('share'); toast('窓がひとつ灯りました。');
   });
 }
-const OSM = '<p class="src">候補の場所：© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>（ODbL）</p>';
+const OSM = '<p class="src">場所のデータ：© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>（ODbL）、Overture Maps Foundation</p>';
 // 候補から選ぶ。もう登録された場所（80m以内）は出さない
 async function pickCandidate() {
   const have = await store.spots(), list = CANDIDATES.filter(c => !have.some(s => metres(c[2], c[3], s.lat, s.lon)[0] < 80)), kinds = [...new Set(list.map(c => c[1]))];
@@ -319,12 +366,11 @@ async function pickCandidate() {
 }
 async function spotForm(el, me, s) {
   let at = s?.lat ? [s.lat, s.lon] : null;
-  inner(el, s ? 'スポットを直す' : 'スポットを登録する', `<form class="two"><div>${s ? '' : '<button type="button" class="main wide" data-cand>候補から選ぶ</button>'}<p class="hint">${s ? '' : 'または、'}地図をさわって、場所を選んでください。</p><div id="map"></div>${OSM}</div><div>${field('name', '名前', `maxlength="30" required value="${esc(s?.name)}"`)}${field('note', 'ひとこと', `maxlength="80" value="${esc(s?.note)}"`, 'おすすめの時間や、撮れるもの')}<p class="hint">人の家や、入ってはいけない場所は登録しないでください。</p><button class="main wide">${s ? '直す' : '登録する'}</button>${s ? '<button type="button" class="plain" data-rm>このスポットを消す</button>' : ''}</div></form>`);
-  const m = paperMap(el.querySelector('#map'), [], { view: 'all', onpick: (a, o) => { at = [a, o]; m.mark(a, o); } }); if (at) m.mark(...at);
-  $$(el, '.map button').forEach(b => { b.type = 'button'; });
+  inner(el, s ? 'スポットを直す' : 'スポットを登録する', `<form class="two"><div>${s ? '' : '<button type="button" class="main wide" data-cand>候補から選ぶ</button>'}<p class="hint">${s ? '' : 'または、'}地図をさわって、場所を選んでください。</p><div id="map"></div>${OSM}</div><div>${field('name', '名前', `maxlength="30" required value="${esc(s?.name)}"`)}${field('note', 'ひとこと', `maxlength="80" value="${esc(s?.note)}"`, 'おすすめの時間や、撮れるもの')}<h4>種類</h4><div class="chips" role="group" aria-label="種類">${KINDS.filter(k => k[0]).map(([k]) => `<label><input type="radio" name="kind" value="${k}"${s?.kind === k ? ' checked' : ''}><span>${k}</span></label>`).join('')}</div><p class="hint">人の家や、入ってはいけない場所は登録しないでください。</p><button class="main wide">${s ? '直す' : '登録する'}</button>${s ? '<button type="button" class="plain" data-rm>このスポットを消す</button>' : ''}</div></form>`);
+  const m = drawMap(el.querySelector('#map'), [], { at, onpick: (a, o) => { if (!inArea(a, o)) return; at = [a, o]; m.mark(a, o); }, onlocate: b => run(b, () => new Promise((ok, ng) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => { const { latitude: a, longitude: o } = p.coords; if (!inArea(a, o)) return ng(new Error('いまいる所は、地図の範囲の外です。')); at = [a, o]; m.mark(a, o, true); ok(); }, () => ng(new Error('位置情報を使えませんでした。')), { enableHighAccuracy: true, timeout: 15000 }) : ng(new Error('この端末では位置情報を使えません。')))) }); if (at) m.mark(...at);
   const cand = el.querySelector('[data-cand]');
-  if (cand) cand.onclick = async () => { const c = await pickCandidate(); if (!c) return; at = [c[2], c[3]]; m.mark(...at); el.querySelector('#name').value = c[0]; el.querySelector('#note').focus(); };
-  form(el, async () => { if (!at) throw new Error('地図から場所を選んでください。'); await store.saveSpot({ id: s?.id, name: val(el, 'name'), note: val(el, 'note'), lat: at[0], lon: at[1] }); await changed(); await go('spot'); toast(s ? '直しました。' : '登録しました。'); });
+  if (cand) cand.onclick = async () => { const c = await pickCandidate(); if (!c) return; at = [c[2], c[3]]; m.mark(...at, true); el.querySelector('#name').value = c[0]; const k = { 見晴らし: '見晴らし', 海: '海', 花と緑: '花と緑', 神社とお寺: '神社とお寺' }[c[1]] || '街とアート'; el.querySelector(`[name=kind][value="${k}"]`).checked = true; };
+  form(el, async () => { if (!at) throw new Error('地図から場所を選んでください。'); await store.saveSpot({ id: s?.id, name: val(el, 'name'), note: val(el, 'note'), kind: el.querySelector('[name=kind]:checked')?.value || '', lat: at[0], lon: at[1] }); await changed(); await go('spot'); toast(s ? '直しました。' : '登録しました。'); });
   if (s) el.querySelector('[data-rm]').onclick = () => run(null, async () => { if (await ask('このスポットを消す？', s.name, [['y', '消す', 'main'], ['', 'やめる']])) { await store.delSpot(s.id); await changed(); go('spot'); } });
 }
 async function contestForm(el, me, c) {

@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data: https://vfkvzrssuveepnspszqi.supabase.co; connect-src 'self' blob: https://vfkvzrssuveepnspszqi.supabase.co https://api.open-meteo.com; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data: https://vfkvzrssuveepnspszqi.supabase.co; connect-src 'self' blob: https://vfkvzrssuveepnspszqi.supabase.co https://api.open-meteo.com; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="same-origin">
 <meta name="robots" content="noindex,nofollow,noimageindex">
 <meta name="description" content="高校の写真部のための、撮っている最中のお供。">
@@ -24,7 +24,7 @@
 <link rel="modulepreload" href="js/store.js">
 <link rel="modulepreload" href="js/store-remote.js">
 <link rel="modulepreload" href="js/photo.js">
-<link rel="modulepreload" href="js/map-data.js">
+<link rel="modulepreload" href="js/map.js">
 <link rel="modulepreload" href="js/vendor/three.core.min.js">
 <link rel="modulepreload" href="js/vendor/three.module.min.js">
 <link rel="modulepreload" href="js/town/view.js">
@@ -73,6 +73,7 @@
   </div>
 </dialog>
 <div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="js/update.js"></script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

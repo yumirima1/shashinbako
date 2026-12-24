@@ -1,5 +1,7 @@
 import { CONFIG, BUILDINGS, RECENT } from './config.js';
 import { ROOMS, setupRooms, addRecent } from './rooms.js';
+import { guide, isNew } from './guide.js';
+import { warmMap } from './map.js';
 import { store } from './store.js';
 import * as recent from './recent.js';
 import * as tilt from './tilt.js';
@@ -58,15 +60,21 @@ $('room-back').onclick = leave;
 /* ---- データの変化を、街に映す ---- */
 let live = {};
 async function changed() {
-  const [shared, contests, me, mine] = [await store.shared(), await store.contests(), await store.me(), await recent.all()];
+  const [shared, contests, me, mine, odai] = await Promise.all([store.shared(), store.contests(), store.me(), recent.all(), store.theme()]);
   const pins = me ? await store.pins() : [], cut = async p => { const b = await createImageBitmap(await load(p.thumb)), s = Math.min(b.width, b.height); return createImageBitmap(b, (b.width - s) / 2, (b.height - s) / 2, s, s, { resizeWidth: 192, resizeHeight: 192 }); };
   live = { shared: shared.length, days: contests.filter(c => !c.over).slice(0, 3).map(c => daysLeft(c.end)), pins: view ? await Promise.all(pins.slice(0, 10).map(cut)) : [] };
   $('recent-face').innerHTML = mine[0] ? `<img src="${src(mine[0].thumb)}" alt="">` : '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 5"/></svg>';
-  view?.look.town.setLive(live); wake();
+  BUILDINGS.find(b => b.id === 'share').line = `今週のお題「${odai.words}」`; aim = -1; mark(); view?.look.town.setLive(live); wake();
 }
 function setView(v) { tiles = v; memo.set('shashinbako.view', v ? 'tiles' : 'town'); setMode(); if (!v && !view) boot().then(() => ready).then(changed); }
-setupRooms({ go, changed, setView, isTiles: () => tiles, took: () => took, motion: { on: tilt.moves, set: tilt.set } });
+setupRooms({ go, changed, setView, isTiles: () => tiles, took: () => took, guide: () => run(null, showGuide), motion: { on: tilt.moves, set: tilt.set } });
 const ready = store.start().then(changed).catch(e => console.error(e));
+async function showGuide() {
+  const v = await guide(!CONFIG.preview && !!await store.me());
+  if (v === 'join' || v === 'back') { if (CONFIG.preview) await store.logout(); if (!$('room').open) await enter('office'); await go('office', 'login', { mode: v }); }
+}
+if (isNew() && location.hash !== '#junbi') ready.then(async () => { if (CONFIG.preview || !await store.me()) { for (let n = 0; n < 40 && !up && !tiles; n++) await wait(250); if (!document.querySelector('dialog[open]')) await showGuide(); } }).catch(() => {});
+ready.then(() => setTimeout(warmMap, 4000)); // 灯台を開く前に、地図の全体を取っておく
 
 /* ---- ファインダー ---- */
 const reach = () => { const d = $('deck').getBoundingClientRect(), wide = innerHeight < 520; return wide ? [44, 16, innerWidth - d.left] : [innerHeight < 701 ? 46 : 66, innerHeight - d.top + (innerHeight < 701 ? -4 : 6), 0]; };

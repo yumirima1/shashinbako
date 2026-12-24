@@ -29,7 +29,8 @@ export const unpin = id => call('unpin', { id });
 
 export const shared = async () => (await call('shared')).map(pic);
 export const shareLeft = async () => { const r = await call('shareLeft'); return { can: r.can, next: new Date(r.next) }; };
-export const share = (id, checked) => call('share', { id, checked });
+export const share = (id, checked, theme) => call('share', { id, checked, theme });
+export const theme = () => call('theme'), addTheme = words => call('addTheme', { words }), delTheme = id => call('delTheme', { id }), nextTheme = () => call('nextTheme');
 export const unshare = id => call('unshare', { id });
 export const addNote = (id, words) => call('addNote', { id, words }), delNote = id => call('delNote', { id });
 export const report = (id, why) => call('report', { id, why });

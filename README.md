@@ -32,11 +32,15 @@ python3 -m http.server 8000 --directory docs
 | `js/tilt.js` | スマホの傾き。値は保存も送信もしない |
 | `js/recent.js` | 最近撮ったもの。この端末の中だけに置く |
 | `js/dice.js` | サイコロ |
-| `js/themes.js` | サイコロのお題 |
+| `js/themes.js` | サイコロのお題と、毎週のお題（サーバーも同じものを使う） |
 | `js/rooms.js` | 機能ごとの画面 |
 | `js/ui.js` | 下から出る紙、知らせ、札などの部品 |
 | `js/photo.js` | 写真を小さくする、編集する、スマホに保存する（端末の中だけで処理） |
-| `js/map.js` `js/map-data.js` | 手づくりの地図。出典は国土地理院「地球地図日本」 |
+| `js/map.js` | 地図。`map/` のデータを読んで画面で描く。よその配信元には取りに行かない |
+| `map/` | 地図のデータ（`tools/map.py` で作る）。道路、水、緑、名前は © OpenStreetMap contributors（ODbL）、建物はほかに Microsoft ML Buildings（ODbL）と doi:10.5281/zenodo.8174931（CC BY 4.0）。Overture Maps 2026-12-16 版から |
+| `js/spots.js` | 写真スポット324か所。見本で使い、本番には同じものをデータベースに入れてある |
+| `js/guide.js` | 初めての人への案内 |
+| `js/update.js` `sw.js` | 更新の食い違いを防ぐ。新しい版のファイルが全部そろってから、次に開いた時に切り替える |
 | `js/spot-candidates.js` | スポットの候補68か所。© OpenStreetMap contributors（ODbL） |
 | `js/time.js` | 日本時間の週と締切、季節の箱、日の入り |
 | `js/backup.js` | 控えの暗号化と復元 |
@@ -45,6 +49,14 @@ python3 -m http.server 8000 --directory docs
 | `js/store-local.js` | 見本用のデータ置き場（この端末の中だけ） |
 | `js/sample.js` | 見本の写真、大会、スポット |
 | `js/main.js` | 画面の操作をつなぐ |
+
+## 画面を直した時
+
+`docs/` の中を変えたら、コミットの前に `node tools/sw.mjs` を動かす。忘れると、一度開いた端末に新しい画面が届かない（`node tools/sw.mjs --check` で確かめられる）。
+
+## 毎週のお題
+
+月曜0時に替わる。部員が足したお題を古い順に使い、ない週は `js/themes.js` の季節のお題を使う。順番を待てるのは一人3つまで。係は、今週のお題を替えられる。
 
 ## 見え方
 

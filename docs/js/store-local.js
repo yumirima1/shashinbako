@@ -1,4 +1,6 @@
-import { RULES, TAGS } from './config.js';
+import { RULES, TAGS, KINDS } from './config.js';
+import { SPOTS } from './spots.js';
+import { prepared } from './themes.js';
 import { week, nextMonday, today, jpDate } from './time.js';
 import { seed } from './sample.js';
 
@@ -7,8 +9,6 @@ import { seed } from './sample.js';
 
 export class Rule extends Error {}
 const no = m => { throw new Rule(m); };
-// 前の見本でおおよその位置だったスポットを、OpenStreetMap の位置に直す
-const MOVED = [['桜井二見ヶ浦', '桜井二見ヶ浦の鳥居', 33.63936, 130.19709], ['芥屋の大門', '芥屋の大門', 33.59645, 130.1076], ['大濠公園', '大濠公園', 33.58612, 130.37636], ['福岡城跡', '舞鶴公園', 33.58584, 130.38417], ['シーサイドももち', 'ももち浜', 33.59543, 130.35516], ['櫛田神社', '櫛田神社', 33.59307, 130.41068], ['筥崎宮', '筥崎宮', 33.6175, 130.41535]];
 let S = null, db = null;
 const id = () => crypto.randomUUID();
 const box = () => new Promise(ok => { try { const r = indexedDB.open('shashinbako-mihon', 1); r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => ok(null); } catch { ok(null); } });
@@ -17,12 +17,11 @@ const req = r => new Promise((ok, ng) => { r.onsuccess = () => ok(r.result); r.o
 export async function start() {
   db = await box();
   try { S = db && await req(db.transaction('s').objectStore('s').get('state')); } catch { S = null; }
-  if (S?.v === 2 && !S.osm) {
-    S.osm = true;
-    for (const [old, name, lat, lon] of MOVED) { const s = S.spots.find(x => x.name === old && x.by === S.members[0].id); if (s) Object.assign(s, { name, lat, lon }); }
-    await save();
-  }
   if (S?.v !== 2) { S = await seed(hash, id); await save(); }
+  if (!S.weeks) { // 前の見本を開いたことのある端末に、新しいスポットとお題を足す
+    const by = S.members[0].id, mine = S.spots.filter(s => s.by === S.me || !SPOTS.some(x => x[0] === s.name)); S.spots = [...mine, ...SPOTS.filter(x => !mine.some(s => s.name === x[0])).map(([name, kind, lat, lon, note]) => ({ id: id(), by, name, kind, lat, lon, note }))];
+    const w = nextMonday().getTime() - 6048e5; S.weeks = [7, 14].map(d => ({ week: today(w - d * 864e5), words: prepared(today(w - d * 864e5)) })); S.themes = [{ id: id(), by: S.members[1].id, words: '湯気のあるもの', at: Date.now() }]; await save();
+  }
 }
 async function save(entry) {
   if (entry) { S.log.unshift({ at: Date.now(), who: S.me, what: entry }); S.log.length = Math.min(S.log.length, 300); }
@@ -99,13 +98,26 @@ export async function shared() {
   const m = member(S.me);
   return S.shared.map(p => ({ ...p, nick: nickOf(p.by), mine: p.by === m?.id, can: p.by === m?.id || !!m?.staff, notes: S.notes.filter(n => n.photo === p.id).map(n => ({ ...n, nick: nickOf(n.by), can: n.by === m?.id || !!m?.staff })) })).sort((a, b) => b.at - a.at);
 }
+/* ---- 毎週のお題。サーバーと同じ決まりで選ぶ ---- */
+const monday = () => today(nextMonday().getTime() - 6048e5);
+async function odai(again) {
+  const w = monday(), old = S.weeks.find(x => x.week === w); if (old && !again) return old;
+  const x = S.themes.filter(t => t.at < nextMonday().getTime() - 6048e5).sort((a, b) => a.at - b.at)[0]; if (x) S.themes = S.themes.filter(t => t !== x);
+  let words = x?.words; for (let i = 0; !words || (!x && words === old?.words); i++) words = prepared(w, i);
+  S.weeks = [{ week: w, words, by: x?.by }, ...S.weeks.filter(t => t.week !== w)]; await save(); return S.weeks[0];
+}
+export async function theme() { const m = member(S.me), w = await odai(); return { week: w.week, words: w.words, nick: w.by && nickOf(w.by), wait: m ? S.themes.map(t => ({ id: t.id, words: t.words, nick: nickOf(t.by), mine: t.by === m.id, can: t.by === m.id || m.staff })) : [], past: S.weeks.filter(t => t.week < w.week).slice(0, 12).map(({ week, words }) => ({ week, words })) }; }
+export async function addTheme(words) { const m = user(); words = text(words, 24, 'お題'); if (S.themes.filter(t => t.by === m.id).length >= 3) no('順番を待てるお題は、一人3つまでです。'); if (S.themes.some(t => t.words === words)) no('同じお題が、もう順番を待っています。'); S.themes.push({ id: id(), by: m.id, words, at: Date.now() }); await save('お題を足した'); }
+export async function delTheme(tid) { const t = S.themes.find(x => x.id === tid); if (!t) return; owns(t.by); S.themes = S.themes.filter(x => x.id !== tid); await save('お題を消した'); }
+export async function nextTheme() { staff(); await odai(true); await save('今週のお題を変えた'); }
+
 export const shareLeft = async () => { const m = user(); return { can: !S.shared.some(p => p.by === m.id && week(p.at) === week(Date.now())), next: nextMonday() }; };
-export async function share(pid, checked) {
+export async function share(pid, checked, themed) {
   const p = own(pid);
   if (!checked) no('載せる前の確認をしてください。');
   if (p.maybe) no('「大会に出すかも」の写真は公開できません。');
   if (!(await shareLeft()).can) no(`共有は週に1枚です。次は${jpDate(nextMonday().getTime())}からです。`);
-  const s = { id: id(), by: p.by, at: Date.now(), blob: p.blob, thumb: p.thumb, edited: p.edited, tags: p.tags };
+  const s = { id: id(), by: p.by, at: Date.now(), blob: p.blob, thumb: p.thumb, edited: p.edited, tags: p.tags, theme: themed ? (await odai()).words : '' };
   S.shared.push(s); await save('写真を共有した'); return s;
 }
 export async function unshare(sid) { const s = S.shared.find(x => x.id === sid); if (!s) no('写真が見つかりません。'); owns(s.by); S.shared = S.shared.filter(x => x.id !== sid); S.notes = S.notes.filter(n => n.photo !== sid); S.reports.forEach(r => { if (r.photo === sid) r.done = true; }); await save('共有した写真を消した'); }
@@ -134,7 +146,7 @@ export async function stamp(cid, on) { const m = user(); S.stamps = S.stamps.fil
 export async function spots() { const m = member(S.me); return S.spots.map(s => ({ ...s, can: !!m && (s.by === m.id || m.staff) })); }
 export async function saveSpot(s) {
   const m = user(); if (!(s.lat > 33.41 && s.lat < 33.74 && s.lon > 130.04 && s.lon < 130.53)) no('地図の中から、場所を選んでください。');
-  const v = { name: text(s.name, 30, '名前'), note: text(s.note, 80, 'ひとこと', false), lat: +s.lat.toFixed(5), lon: +s.lon.toFixed(5) };
+  const v = { name: text(s.name, 30, '名前'), note: text(s.note, 80, 'ひとこと', false), kind: KINDS.some(k => k[0] === s.kind) ? s.kind : '', lat: +s.lat.toFixed(5), lon: +s.lon.toFixed(5) };
   if (s.id) { const o = S.spots.find(x => x.id === s.id); if (!o) no('スポットが見つかりません。'); owns(o.by); Object.assign(o, v); await save('スポットを直した'); }
   else { S.spots.push({ id: id(), by: m.id, ...v }); await save('スポットを登録した'); }
 }
@@ -154,4 +166,4 @@ export async function reports() { staff(); const all = await shared(); return S.
 export async function closeReport(rid) { staff(); const r = S.reports.find(x => x.id === rid); if (r) r.done = true; await save('知らせに対応した'); }
 export const log = async () => { staff(); return S.log.slice(0, 60).map(l => ({ ...l, nick: l.who ? nickOf(l.who) : '見本' })); };
 // 控えに入れるのは、記録と共有写真だけ。留めた写真と合言葉のハッシュは入れない
-export async function backup() { staff(); await save('控えをダウンロードした'); const { shared, notes, contests, stamps, spots, reports, log } = S; return { at: Date.now(), members: S.members.map(pub), shared, notes, contests, stamps, spots, reports, log }; }
+export async function backup() { staff(); await save('控えをダウンロードした'); const { shared, notes, contests, stamps, spots, reports, log, themes, weeks } = S; return { at: Date.now(), members: S.members.map(pub), shared, notes, contests, stamps, spots, reports, log, themes, weeks }; }
