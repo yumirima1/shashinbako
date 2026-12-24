@@ -1,6 +1,6 @@
 // tools/sw.mjs が作る。手で直さない
-const VERSION = '8e29f0bd4197', MAPS = 'map-b99fa1ac4a45', FILES = {
- "css/style.css": "a11e06f146e50b523215d6d6c67df0e60a90ccabd18529476f3852378a9b697f",
+const VERSION = 'de62df901cf8', MAPS = 'map-b99fa1ac4a45', FILES = {
+ "css/style.css": "b0c2e5c9880b3a4af7108f1344410c6e58e548ee4501f0a0f8ef03f0e326e5b5",
  "img/care.jpg": "b68f2dd5acee2d888ee61b2a254b6ad03fe37c53abe50bd6c99fc62a69311d99",
  "img/contest.jpg": "d8244f859f0160fa930ed5f8acc9bc35f358dd8e3051f770e6d216e5a5730b0f",
  "img/dice.jpg": "692ddd23190fe6b80ed45ae005432ad467aadb18c992f6c8b184c390d87f529b",
