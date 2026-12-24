@@ -5,18 +5,24 @@ import * as photo from './photo.js';
 import { lock } from './backup.js';
 import { CANDIDATES } from './spot-candidates.js';
 import { paperMap } from './map.js';
+import * as recent from './recent.js';
 import { sunset, clock, jpDate, daysLeft, seasonBox, today } from './time.js';
 
 // 建物の中。どの部屋も (部屋の要素, 行き先, 受け取った値) で組み立てる。
-// go(部屋, 画面, 値) で移動、changed() で散歩道の絵に反映する。
-let go, changed, setView, isTiles;
-export function setupRooms(o) { ({ go, changed, setView, isTiles } = o); }
+// go(部屋, 画面, 値) で移動、changed() で街の絵に反映する。
+let go, changed, setView, isTiles, motion;
+export function setupRooms(o) { ({ go, changed, setView, isTiles, motion } = o); }
 const $$ = (el, q) => [...el.querySelectorAll(q)];
-const icon = { plus: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>', out: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5H5v10h10v-3M11 4h5v5M16 4l-7 7"/></svg>' };
+const icon = {
+  edit: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h7M15 6h1M4 14h1M9 14h7"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg>',
+  pin: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 2h2v7l-2 8H6V4zM13 2h-2v7l2 8h1V4z"/></svg>',
+  save: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9M6 9l4 4 4-4M4 17h12"/></svg>',
+  bin: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M8 6V3h4v3M6 6l1 11h6l1-11"/></svg>',
+  plus: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>', out: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5H5v10h10v-3M11 4h5v5M16 4l-7 7"/></svg>' };
 const link = (url, t) => /^https?:\/\//.test(url) ? `<a class="sub" href="${esc(url)}" target="_blank" rel="noopener noreferrer nofollow">${t}${icon.out}</a>` : '';
 const needLogin = (el, room, view, what) => { el.innerHTML = `<div class="empty"><p>${what}</p><button class="main">管理棟でログインする</button></div>`; el.querySelector('button').onclick = () => go('office', 'login', { room, view }); };
 
-/* ==== しずくの家 ==== */
+/* ==== 写真店：整理と編集 ==== */
 async function care(el) {
   if (!await store.me()) return needLogin(el, 'care', '', 'お気に入りの写真を10枚まで、洗濯バサミで留めておけます。留めた写真は、自分だけが見られます。');
   const list = await store.pins(), full = list.length >= RULES.pins;
@@ -26,7 +32,7 @@ async function care(el) {
   el.querySelector('input').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) run(null, () => addPin(f, list, full)); };
   $$(el, '[data-id]').forEach(b => { b.onclick = () => showPin(list.find(p => p.id === b.dataset.id)); });
 }
-async function addPin(file, list, full) {
+async function addPin(file, list, full, wasEdited) {
   toast('写真を小さくしています…');
   const bmp = await photo.open(file), out = await photo.pack(bmp); bmp.close();
   let replace;
@@ -34,7 +40,8 @@ async function addPin(file, list, full) {
     (d, close) => { d.querySelector('.wide').onclick = () => close({ tags: picked(d), maybe: d.querySelector('#maybe').checked }); });
   if (!v) return;
   if (full) { replace = await whichOut(list); if (!replace) return; }
-  await store.pin({ ...out, ...v }, replace);
+  const p = await store.pin({ ...out, ...v }, replace);
+  if (wasEdited) await store.edited(p.id, out);
   await changed(); go('care'); toast('留めました。元の写真は、スマホから消さないでね。');
 }
 // 11枚目を留める時：「何を外す？」と聞き、編集していたらスマホに保存するかも同時に聞く
@@ -69,7 +76,8 @@ async function showPin(p) {
 }
 
 /* ---- 編集 ---- */
-async function editor(p) {
+// keep を渡すと、留めた写真の代わりにそこへ保存する（最近撮ったもの）
+async function editor(p, keep) {
   const bmp = await run(null, () => photo.open(p.blob)); if (!bmp) return;
   const e = { ...photo.PLAIN }, small = photo.develop(bmp, photo.PLAIN, 900);
   const S = [['bri', '明るさ', -.6, .6], ['con', 'コントラスト', -.5, .5], ['warm', '色の温かさ', -.6, .6]], G = [['tilt', '傾き', -15, 15], ['zoom', '大きさ', 1, 3]];
@@ -94,16 +102,16 @@ async function editor(p) {
     ok.onclick = () => run(ok, async () => {
       if (Object.keys(photo.PLAIN).every(k => e[k] === photo.PLAIN[k])) throw new Error('まだ何も変えていません。');
       const full = photo.develop(bmp, e, RULES.longSide), out = await photo.pack(full);
-      await store.edited(p.id, out);
-      if (d.querySelector('#phone').checked) { try { await photo.saveToDevice(out.blob, fileName({ ...p, edited: true })); } catch (x) { if (x?.name !== 'AbortError' && x?.code !== 'declined') toast('留めた写真には保存できましたが、スマホには保存できませんでした。'); } }
+      await (keep ? keep(out) : store.edited(p.id, out));
+      if (d.querySelector('#phone').checked) { try { await photo.saveToDevice(out.blob, fileName({ ...p, edited: true })); } catch (x) { if (x?.name !== 'AbortError' && x?.code !== 'declined') toast('写真箱には保存できましたが、スマホには保存できませんでした。'); } }
       close(true);
     });
     marks();
   }, 'edit');
-  bmp.close(); if (saved) await changed(); go('care');
+  bmp.close(); if (keep) return saved; if (saved) await changed(); go('care');
 }
 
-/* ==== 窓だらけの丘 ==== */
+/* ==== アパート：共有 ==== */
 async function hill(el) {
   const all = await store.shared(), boxes = new Map();
   for (const p of all) { const b = seasonBox(p.at); boxes.has(b.key) || boxes.set(b.key, { ...b, list: [] }); boxes.get(b.key).list.push(p); }
@@ -133,7 +141,7 @@ async function showShared(id) {
   if (again === 'rm' && await ask('この写真を消す？', 'みんなの画面から消えます。付箋も一緒に消えます。', [['y', '消す', 'main'], ['', 'やめる']])) { await run(null, async () => { await store.unshare(id); await changed(); toast('消しました。'); }); go('share'); }
 }
 
-/* ==== 風の発着場 ==== */
+/* ==== 掲示板：大会 ==== */
 async function port(el) {
   const list = await store.contests(), me = await store.me();
   const card = c => { const n = daysLeft(c.end); return `<li class="contest${c.over ? ' over' : ''}${n <= 7 && !c.over ? ' soon' : ''}"><div class="days">${c.over ? '終了' : n === 0 ? '今日まで' : `あと<b>${n}</b>日`}</div><div><h3>${esc(c.name)}</h3><p>${jpDate(c.end)}締切${c.theme ? `　テーマ「${esc(c.theme)}」` : ''}</p><p class="tags">${c.tags.map(t => `<span>${esc(t)}</span>`).join('')}</p><div class="row wrap">${link(c.url, '公式ページ')}${me ? `<button class="sub" data-stamp="${c.id}" aria-pressed="${!!c.stamp}">${c.stamp ? 'はんこを消す' : '応募した'}</button>` : ''}${c.can ? `<button class="plain" data-edit="${c.id}">直す</button>` : ''}</div></div>${c.stamp ? `<div class="stamp" aria-label="応募済み">応募<br>した！</div>` : ''}</li>`; };
@@ -144,7 +152,7 @@ async function port(el) {
   $$(el, '[data-stamp]').forEach(b => { b.onclick = () => run(b, async () => { const on = b.getAttribute('aria-pressed') !== 'true'; await store.stamp(b.dataset.stamp, on); await go('contest'); if (on) toast('応募おつかれさま。結果に関係なく、はんこを押しました。'); }); });
 }
 
-/* ==== 背伸びする塔 ==== */
+/* ==== 灯台：スポット ==== */
 let here = null; // 現在位置。この変数の中だけに置き、保存も送信もしない
 export const place = () => here;
 const metres = (a, b, c, d) => { const r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return [Math.hypot(x, y) * 6371e3, (Math.atan2(x, y) / r + 360) % 360]; };
@@ -172,6 +180,29 @@ async function tower(el) {
   $$(el, '[data-edit]').forEach(b => { b.onclick = () => go('office', 'addspot', spots.find(s => s.id === b.dataset.edit)); });
 }
 
+/* ==== 最近撮ったもの ==== */
+// この端末の中だけに置く。並ぶのは、写真箱から撮った写真と、自分で選んで入れた写真だけ
+export async function addRecent(files) { for (const f of files) await recent.add(f); }
+async function recentView(el) {
+  const list = await recent.all();
+  el.innerHTML = `<div class="bar"><p class="count"><b>${list.length}</b>枚</p><div class="row"><label class="sub file">写真を選ぶ<input type="file" accept="image/*" multiple></label><label class="main file">カメラ<input type="file" accept="image/*" capture="environment"></label></div></div>
+    ${list.length ? `<div class="three">${list.map((p, i) => `<button data-id="${p.id}"><img loading="lazy" src="${src(p.thumb)}" alt="${jpDate(p.at)}の写真 ${i + 1}枚目">${p.edited ? '<em>編集済み</em>' : ''}</button>`).join('')}</div>` : '<div class="empty"><p>まだ写真がありません。「カメラ」で撮るか、スマホの写真から選ぶと、ここに並びます。</p></div>'}
+    <p class="hint">ここの写真は、この端末の中だけにあります。写真箱のカメラで撮った写真は、開いて「保存」を押すと、スマホの写真にも残ります。</p>`;
+  $$(el, 'input').forEach(i => { i.onchange = () => run(null, async () => { const f = [...i.files]; i.value = ''; await addRecent(f); await changed(); await go('recent'); }); });
+  $$(el, '[data-id]').forEach(b => { b.onclick = () => showRecent(list.find(p => p.id === b.dataset.id)); });
+}
+async function showRecent(p) {
+  const act = await sheet(`<img class="big full" src="${src(p.blob)}" alt="最近撮った写真"><p class="meta">${jpDate(p.at)} ${clock(p.at)}${p.edited ? '・<b>編集済み</b>' : ''}</p><div class="four"><button data-a="edit">${icon.edit}編集</button><button data-a="pin">${icon.pin}留める</button><button data-a="save">${icon.save}保存</button><button data-a="out">${icon.bin}消す</button></div>`,
+    (d, close) => $$(d, '[data-a]').forEach(b => { b.onclick = () => close(b.dataset.a); }), 'photo');
+  if (act === 'edit' && await editor(p, out => recent.put(out.blob, out.thumb, true))) { await changed(); await go('recent'); toast('編集した写真を、別の1枚として入れました。'); }
+  if (act === 'save') await run(null, () => photo.saveToDevice(p.blob, fileName(p)));
+  if (act === 'pin') {
+    if (!await store.me()) return go('office', 'login', { room: 'recent' });
+    await run(null, async () => { const list = await store.pins(); await addPin(p.blob, list, list.length >= RULES.pins, p.edited); });
+  }
+  if (act === 'out' && await ask('この写真を消す？', 'ここから消えます。スマホに保存した写真は、そのまま残ります。', [['y', '消す', 'main'], ['', 'やめる']])) { await run(null, () => recent.drop(p.id)); await changed(); go('recent'); }
+}
+
 /* ==== 管理棟 ==== */
 const field = (id, label, attr = '', hint = '') => `<label class="field" for="${id}">${label}<input id="${id}" ${attr}>${hint ? `<small>${hint}</small>` : ''}</label>`;
 const newPass = `autocomplete="new-password" type="password" minlength="${RULES.passMin}" required`;
@@ -181,10 +212,15 @@ const form = (el, fn) => { const f = el.querySelector('form'); f.onsubmit = e =>
 // この端末の見え方。ログインしていなくても変えられる
 function viewSetting(el) {
   const s = document.createElement('section'); s.className = 'narrow';
-  s.innerHTML = '<h4>この端末の見え方</h4><div class="tabs"><button type="button" data-t="">街を歩く</button><button type="button" data-t="1">タイルで表示</button></div><p class="hint">タイルで表示にすると、動きのない一覧になります。</p>';
+  s.innerHTML = '<h4>この端末の見え方</h4><div class="tabs"><button type="button" data-t="">街を撮る</button><button type="button" data-t="1">タイルで表示</button></div><p class="hint">タイルで表示にすると、動きのない一覧になります。</p>';
   const mark = () => $$(s, '[data-t]').forEach(b => b.setAttribute('aria-pressed', !!b.dataset.t === isTiles()));
-  $$(s, '[data-t]').forEach(b => { b.onclick = () => { setView(!!b.dataset.t); mark(); toast(b.dataset.t ? 'タイルで表示にしました。' : '街を歩く表示にしました。'); }; });
-  mark(); el.append(s);
+  $$(s, '[data-t]').forEach(b => { b.onclick = () => { setView(!!b.dataset.t); mark(); toast(b.dataset.t ? 'タイルで表示にしました。' : '街を撮る表示にしました。'); }; });
+  mark();
+  const m = document.createElement('div');
+  m.innerHTML = '<h4>街の動き</h4><div class="tabs"><button type="button" data-g="1">動かす</button><button type="button" data-g="">止める</button></div><p class="hint">スマホの傾きや指の動きに合わせて、街がほんの少しだけ動きます。傾きの値は、保存も送信もしません。</p>';
+  const mk = () => $$(m, '[data-g]').forEach(b => b.setAttribute('aria-pressed', !!b.dataset.g === motion.on()));
+  $$(m, '[data-g]').forEach(b => { b.onclick = async () => { await motion.set(!!b.dataset.g); mk(); toast(motion.on() ? '街が少し動くようにしました。' : '街の動きを止めました。'); }; });
+  mk(); s.append(m); el.append(s);
 }
 async function office(el, view, data) { await officeView(el, view, data); if (!view || view === 'login') viewSetting(el); }
 async function officeView(el, view = '', data) {
@@ -221,7 +257,7 @@ async function drawers(el, me) {
 }
 async function shareView(el, me, data) {
   const list = await store.pins(), w = await store.shareLeft();
-  inner(el, '写真を共有する', `<p>${w.can ? '今週は、あと1枚共有できます。' : `今週の1枚は、もう共有しました。次は${jpDate(w.next.getTime())}（月）からです。`}共有した写真は、ログインしていない人も見られます。</p>${list.length ? `<div class="grid pick">${list.map((p, i) => `<label${p.maybe ? ' class="off"' : ''}><input type="radio" name="p" value="${p.id}"${p.maybe || !w.can ? ' disabled' : ''}${data?.id === p.id && w.can && !p.maybe ? ' checked' : ''}><img src="${src(p.thumb)}" alt="${i + 1}枚目">${p.maybe ? '<em class="m">大会かも</em>' : ''}</label>`).join('')}</div><button class="main wide"${w.can ? '' : ' disabled'}>この写真を共有する</button>` : '<div class="empty"><p>先に、しずくの家で写真を留めてください。</p><button class="main" data-care>しずくの家へ</button></div>'}`);
+  inner(el, '写真を共有する', `<p>${w.can ? '今週は、あと1枚共有できます。' : `今週の1枚は、もう共有しました。次は${jpDate(w.next.getTime())}（月）からです。`}共有した写真は、ログインしていない人も見られます。</p>${list.length ? `<div class="grid pick">${list.map((p, i) => `<label${p.maybe ? ' class="off"' : ''}><input type="radio" name="p" value="${p.id}"${p.maybe || !w.can ? ' disabled' : ''}${data?.id === p.id && w.can && !p.maybe ? ' checked' : ''}><img src="${src(p.thumb)}" alt="${i + 1}枚目">${p.maybe ? '<em class="m">大会かも</em>' : ''}</label>`).join('')}</div><button class="main wide"${w.can ? '' : ' disabled'}>この写真を共有する</button>` : '<div class="empty"><p>先に、写真店で写真を留めてください。</p><button class="main" data-care>写真店へ</button></div>'}`);
   const c = el.querySelector('[data-care]'); if (c) { c.onclick = () => go('care'); return; }
   const b = el.querySelector('.main.wide');
   b.onclick = () => run(b, async () => {
@@ -288,4 +324,4 @@ async function staffRoom(el, me) {
   el.querySelector('#fb').onsubmit = e => { e.preventDefault(); run(e.submitter, async () => { const f = await lock(await store.backup(), val(el, 'key')); await photo.saveToDevice(f, `shashinbako-hikae-${today()}.json`); toast('控えを保存しました。'); }); };
 }
 
-export const ROOMS = { spot: tower, care, share: hill, contest: port, office };
+export const ROOMS = { spot: tower, care, share: hill, contest: port, office, recent: recentView };

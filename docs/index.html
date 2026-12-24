@@ -3,57 +3,54 @@
 <head>
 <meta charset="utf-8">
 <title>写真箱</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect x=%272%27 y=%276%27 width=%2728%27 height=%2722%27 rx=%275%27 fill=%27%23f3c65b%27/%3E%3Ccircle cx=%2716%27 cy=%2717%27 r=%277%27 fill=%27%237d86a8%27/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%2316151a%27/%3E%3Cpath d=%27M6 11V6h5M21 6h5v5M26 21v5h-5M11 26H6v-5%27 fill=%27none%27 stroke=%27%23f3ecdf%27 stroke-width=%272%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%275%27 fill=%27%23d2553a%27/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data: https://vfkvzrssuveepnspszqi.supabase.co; connect-src 'self' blob: https://vfkvzrssuveepnspszqi.supabase.co; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data: https://vfkvzrssuveepnspszqi.supabase.co; connect-src 'self' blob: https://vfkvzrssuveepnspszqi.supabase.co https://api.open-meteo.com; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="same-origin">
 <meta name="robots" content="noindex,nofollow,noimageindex">
 <meta name="description" content="高校の写真部のための、撮っている最中のお供。">
+<meta name="theme-color" content="#121116">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yusei+Magic&family=Zen+Maru+Gothic:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Antique&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
 <link rel="stylesheet" href="css/style.css">
+<link rel="modulepreload" href="js/vendor/three.core.min.js">
 </head>
 <body>
-<canvas id="stage" aria-hidden="true"></canvas>
-<div id="grain" aria-hidden="true"></div>
-
-<header>
-  <button id="home" aria-label="写真箱の入口へ戻る">写真箱</button>
-  <button id="season">季節の見本：<b id="season-now"></b></button>
-</header>
-
-<main id="walk">
+<main>
   <h1>写真箱</h1>
-  <section id="hello">
-    <p>箱の中に、小さな町があります。</p>
-    <button class="main" id="start">下へスクロールして歩く<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7l6 6 6-6"/></svg></button>
-  </section>
-  <section id="card" aria-live="polite" inert>
-    <div><h2 id="card-role"></h2><p class="name" id="card-name"></p></div>
-    <p id="card-line"></p>
-    <button class="main" id="card-open">中に入る</button>
-  </section>
-  <div id="list"></div>
+  <canvas id="stage" aria-hidden="true"></canvas>
+  <p id="warm">街を用意しています</p>
+  <div id="finder" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div id="focus" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <header><span id="mark">写真箱</span><button id="now" aria-expanded="false" aria-controls="try"></button></header>
+  <section id="try" aria-label="見本の切り替え" hidden><p>見本用の切り替えです。本番では、日付と福岡市の天気に合わせて変わります。</p><div></div><footer><button data-reset>いまの日時に戻す</button><button data-shut>とじる</button></footer></section>
+  <nav id="list" aria-label="機能の一覧"></nav>
+  <div id="deck">
+    <p id="cap" aria-live="polite"><b id="cap-name"></b><span id="cap-line"></span></p>
+    <nav id="modes" aria-label="撮る物を選ぶ"></nav>
+    <div id="keys">
+      <button id="recent"><span id="recent-face"></span>最近撮ったもの</button>
+      <button id="shutter" aria-label="撮る"><i></i></button>
+      <label id="cam"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg></span>カメラ<input id="camera" type="file" accept="image/*" capture="environment"></label>
+    </div>
+  </div>
+  <div id="blades" aria-hidden="true"></div>
 </main>
 
-<nav id="dock" aria-label="道しるべ">
-  <div id="dock-list"></div>
-  <button id="dice-open" aria-label="サイコロを振る"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="a" d="M24 4L43 14L24 24L5 14Z"/><path class="b" d="M5 14L24 24L24 45L5 34Z"/><path class="c" d="M43 14L24 24L24 45L43 34Z"/><path class="d" d="M15 14h18M27 10l6 4-6 4"/></svg><span>サイコロ</span></button>
-</nav>
-
 <dialog id="dice" aria-labelledby="dice-out">
-  <div class="throw"><div id="cube"></div></div>
-  <p id="dice-out" aria-live="assertive">どっちへ曲がる？</p>
-  <p id="dice-theme">&nbsp;</p>
-  <p id="dice-note">止まって振ってね</p>
-  <div class="row"><button class="main" id="dice-roll">振る</button><button class="sub" id="dice-close">とじる</button></div>
+  <div class="slip">
+    <p id="dice-out" aria-live="assertive"></p><p id="dice-theme"></p>
+    <p class="fine"><span id="dice-note">止まって振ってね</span><span id="dice-sun"></span></p>
+    <div class="row"><button class="main" id="dice-roll">もう一度振る</button><button class="sub" id="dice-close">街へ戻る</button></div>
+  </div>
 </dialog>
 
 <dialog id="room" aria-labelledby="room-role">
-  <button class="sub" id="room-back"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 4l-6 6 6 6"/></svg>散歩道へ戻る</button>
+  <div id="hero" aria-hidden="true"></div>
+  <button id="room-back"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 4l-6 6 6 6"/></svg>街へ戻る</button>
   <div class="inside">
-    <div class="head"><canvas id="room-art"></canvas><div><h2 id="room-role"></h2><p class="name" id="room-name"></p></div></div>
+    <div class="head"><h2 id="room-role"></h2><p id="room-name"></p></div>
     <div id="room-body"></div>
   </div>
 </dialog>

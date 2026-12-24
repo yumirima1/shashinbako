@@ -1,0 +1,127 @@
+import * as T from '../vendor/three.module.min.js';
+import { Town, PLACES, LAMPS } from './town.js';
+import { MATS, U, makeMaterials } from './kit.js';
+
+// 光、空、天気、レンズ。街の形は town.js、色と明るさはここに集める。
+const TIMES = { // 空の上・中・地平、日の光の色・強さ・向き、まわりの明るさ（上・下）、灯り、かすみ、露出
+  asa: { sky: ['#6a9dc8', '#a9cbd8', '#f3dcbc'], sun: ['#ffdcae', 3.3, [-.75, .5, .62]], amb: ['#bcd3e6', '#8a7a68', 1.25], lamp: .22, fog: '#d8d6cb', exp: 1, star: 0 },
+  hiru: { sky: ['#3a7db8', '#74abd0', '#b4d3dc'], sun: ['#fff1d8', 3.9, [-.42, .95, .62]], amb: ['#c4dcf0', '#9a8c78', 1.35], lamp: .04, fog: '#b4d0da', exp: 1.12, star: 0 },
+  yugata: { sky: ['#46567e', '#a98890', '#fbbd85'], sun: ['#ffb074', 4.4, [.85, .34, .55]], amb: ['#98a0d0', '#7a5f58', 1.5], lamp: .62, fog: '#c7a096', exp: 1.18, star: .12 },
+  yoru: { sky: ['#0a1024', '#16203c', '#34395a'], sun: ['#8fa8dc', 1.05, [-.5, .85, .5]], amb: ['#5468a8', '#2c2638', 1.25], lamp: 1, fog: '#222c50', exp: 1.3, star: 1 },
+};
+const SKIES = { hare: [1, 0, 0, 1], kumori: [.34, .72, 0, .55], ame: [.16, .9, 1, .3], yuki: [.26, .85, .12, .45] }; // 日の光、雲、濡れ、影の濃さ
+export const TIME_NAME = { asa: '朝', hiru: '昼', yugata: '夕方', yoru: '夜' }, SKY_NAME = { hare: '晴れ', kumori: 'くもり', ame: '雨', yuki: '雪' };
+
+const FS = 'varying vec2 uv0; void main(){ uv0=uv; gl_Position=vec4(position.xy,0.,1.); }';
+const pass = (uniforms, fragmentShader) => new T.ShaderMaterial({ uniforms, vertexShader: FS, fragmentShader: 'varying vec2 uv0;\n' + fragmentShader, depthTest: false, depthWrite: false, toneMapped: false });
+const DEPTH = 'uniform sampler2D tD; uniform float uN,uF; float dist(vec2 u){ float z=texture2D(tD,u).x*2.-1.; return 2.*uN*uF/(uF+uN-z*(uF-uN)); }\n';
+
+export class Look {
+  // level：2 すべて、1 映り込みと細かい影を減らす、0 ぼけも減らす
+  constructor(canvas, level = 2) {
+    this.canvas = canvas; this.level = level;
+    const r = this.r = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+    r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; r.toneMapping = T.NoToneMapping; r.outputColorSpace = T.LinearSRGBColorSpace; r.info.autoReset = true;
+    makeMaterials();
+    const s = this.scene = new T.Scene(); s.fog = new T.Fog('#fff', 22, 78);
+    this.cam = new T.PerspectiveCamera(22, 1, 3, 150); this.cam.layers.enable(1);
+    this.sun = new T.DirectionalLight('#fff', 3); this.sun.castShadow = true; const q = this.sun.shadow; q.mapSize.set(level ? 3072 : 1536, level ? 1536 : 1024); q.bias = -.0004; q.normalBias = .035; q.radius = 2.4;
+    this.hemi = new T.HemisphereLight('#fff', '#888', 1); s.add(this.sun, this.sun.target, this.hemi);
+    this.points = LAMPS.slice(0, level ? 5 : 2).map(([x, y, z, c, p, d]) => { const l = new T.PointLight(c, p, d, 1.7); l.position.set(x, y, z); l.userData.p = p; s.add(l); return l; });
+    this.makeSky(); this.town = new Town(); s.add(this.town.root); this.makeFall(); this.makePost();
+    this.flash = 0; this.t = 0;
+  }
+  makeSky() {
+    this.skyU = { a: { value: new T.Color() }, b: { value: new T.Color() }, c: { value: new T.Color() }, cl: { value: 0 }, st: { value: 0 }, sd: { value: new T.Vector3() }, sc: { value: new T.Color() }, t: { value: 0 } };
+    this.sky = new T.Mesh(new T.SphereGeometry(100, 32, 20), new T.ShaderMaterial({ uniforms: this.skyU, side: T.BackSide, depthWrite: false, fog: false,
+      vertexShader: 'varying vec3 d; void main(){ d=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: `uniform vec3 a,b,c,sd,sc; uniform float cl,st,t; varying vec3 d;
+        float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);} float f4(vec2 p){return n(p)*.5+n(p*2.1+7.)*.27+n(p*4.3)*.15+n(p*9.1)*.08;}
+        void main(){ vec3 v=normalize(d); float y=v.y; vec3 k=mix(c,b,smoothstep(-.03,.07,y)); k=mix(k,a,smoothstep(.04,.24,y));
+          vec2 q=vec2(atan(v.x,-v.z)*7.,y*22.); float w=f4(q+vec2(t*.006,0.)); float m=smoothstep(.5-cl*.4,.95-cl*.3,w); vec3 grey=vec3(dot(k,vec3(.3,.5,.2))); k=mix(k,mix(k,grey,.65)*.86,cl*.8); vec3 lit=mix(c,vec3(1.),.35)*mix(.95,.72,cl)*mix(1.,.3,st); k=mix(k,mix(lit,grey*.78,cl),m*.72);
+          vec2 g=vec2(atan(v.x,-v.z),y)*95.; vec2 id=floor(g); float r=h(id); float s=step(.965,r)*smoothstep(.42,.0,length(fract(g)-.5))*(r-.95)*24.; k+=s*st*(1.-cl)*(1.-m)*smoothstep(.02,.2,y);
+          gl_FragColor=vec4(k,1.); }` }));
+    this.sky.layers.set(1); this.sky.renderOrder = -1; this.scene.add(this.sky);
+    this.envScene = new T.Scene(); this.envScene.add(new T.Mesh(this.sky.geometry, this.sky.material)); const gd = new T.Mesh(new T.CircleGeometry(90, 20).rotateX(-Math.PI / 2), this.envFloor = new T.MeshBasicMaterial({ color: '#555' })); gd.position.y = -4; this.envScene.add(gd);
+    this.pm = new T.PMREMGenerator(this.r);
+  }
+  // 空から降るもの。1種類だけを出す
+  makeFall() {
+    const n = this.level ? 760 : 380, g = new T.InstancedBufferGeometry(), b = new T.PlaneGeometry(1, 1); g.index = b.index; g.attributes.position = b.attributes.position; g.attributes.uv = b.attributes.uv; g.instanceCount = n;
+    g.setAttribute('s', new T.InstancedBufferAttribute(Float32Array.from({ length: n * 4 }, Math.random), 4));
+    this.fallU = { t: { value: 0 }, k: { value: 0 }, c1: { value: new T.Color() }, c2: { value: new T.Color() }, o: { value: new T.Vector3() }, a: { value: 1 } };
+    this.fall = new T.Mesh(g, new T.ShaderMaterial({ uniforms: this.fallU, transparent: true, depthWrite: false, side: T.DoubleSide,
+      vertexShader: `attribute vec4 s; uniform float t,k; uniform vec3 o; varying vec2 u; varying float m; varying float fade;
+        void main(){ u=uv; m=s.w; vec3 box=vec3(18.,11.,12.); float sp=k<.5?13.+s.w*4.:(k<1.5?.75+s.w*.55:.55+s.w*.5);
+          vec3 p=s.xyz*box; p.y=mod(p.y-t*sp,box.y); if(k>.5){p.x+=sin(t*(.5+s.w)+s.x*40.)*.5+t*.12;p.z+=cos(t*(.4+s.z)+s.y*30.)*.35;} p.x=mod(p.x-o.x,box.x)+o.x-box.x*.5; p.z=mod(p.z,box.z)-3.;
+          vec4 q=modelViewMatrix*vec4(p,1.); vec2 z=position.xy; if(k<.5) z*=vec2(.012,.62); else if(k<1.5) z*=.05+s.w*.06; else { float a=t*(1.+s.w*2.)+s.x*30.; float f=cos(a*1.3+s.y*9.); z*=vec2(.12,.075)*vec2(1.,.35+.65*abs(f)); z=mat2(cos(a),-sin(a),sin(a),cos(a))*z; }
+          q.xy+=z; fade=smoothstep(3.,8.,-q.z)*(k>1.5?step(s.z,.13):1.); gl_Position=projectionMatrix*q; }`,
+      fragmentShader: `uniform float k,a; uniform vec3 c1,c2; varying vec2 u; varying float m,fade; void main(){ vec2 p=u-.5; float al; if(k<.5) al=.3*smoothstep(.5,.1,abs(p.x))*smoothstep(.5,.2,abs(p.y)); else if(k<1.5) al=.85*smoothstep(.5,.12,length(p)); else al=smoothstep(.5,.44,length(p*vec2(1.,1.+.5*u.x))); al*=fade*a; if(al<.01) discard; gl_FragColor=vec4(mix(c1,c2,m),al); }` }));
+    this.fall.frustumCulled = false; this.fall.layers.set(1); this.scene.add(this.fall);
+  }
+  makePost() {
+    const hf = { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter };
+    this.rtS = new T.WebGLRenderTarget(4, 4, { ...hf, samples: this.level ? 4 : 2 }); this.rtS.depthTexture = new T.DepthTexture(4, 4, T.UnsignedIntType);
+    [this.rtH, this.rtB, this.q1, this.q2, this.rtAO] = Array.from({ length: 5 }, () => new T.WebGLRenderTarget(4, 4, { ...hf, depthBuffer: false })); this.rtR = new T.WebGLRenderTarget(4, 4, { ...hf });
+    U.refl.value = this.rtR.texture;
+    const cu = this.cu = { uN: { value: 3 }, uF: { value: 150 }, foc: { value: 20 }, rng: { value: 2.4 }, ap: { value: 1 }, asp: { value: 1 }, px: { value: new T.Vector2() } };
+    const COC = 'uniform float foc,rng,ap; float coc(float d){ float e=d-foc; return clamp((abs(e)-rng)/(e>0.?foc*.75:foc*.28),0.,1.)*ap; }\n';
+    const tS = { value: this.rtS.texture }, tD = { value: this.rtS.depthTexture };
+    // 狭いすき間の影
+    this.pAO = pass({ tD, ...cu, pr: { value: new T.Vector2() } }, DEPTH + `uniform vec2 px,pr; float ig(vec2 p){return fract(52.98*fract(dot(p,vec2(.0671,.00584))));}
+      void main(){ float d=dist(uv0); if(d>60.){gl_FragColor=vec4(1.);return;} float o=0.,a=ig(gl_FragCoord.xy)*6.283; vec2 rad=vec2(pr.x,pr.y)*.62/d; vec2 gx=vec2(px.x*2.,0.),gy=vec2(0.,px.y*2.); float dx=(dist(uv0+gx)-dist(uv0-gx))*.5,dy=(dist(uv0+gy)-dist(uv0-gy))*.5; dx=clamp(dx,-.05,.05);dy=clamp(dy,-.05,.05);
+        for(int i=0;i<10;i++){ float f=(float(i)+.5)/10.; a+=2.399; vec2 v=vec2(cos(a),sin(a))*sqrt(f)*rad; float e=d+dx*v.x/gx.x+dy*v.y/gy.y-dist(uv0+v); o+=smoothstep(.03,.22,e)*smoothstep(1.3,.4,e); }
+        gl_FragColor=vec4(1.-o/10.); }`);
+    this.pHalf = pass({ tS, tD, tA: { value: this.rtAO.texture }, ...cu, ao: { value: 1 } }, DEPTH + COC + `uniform sampler2D tS,tA; uniform vec2 px; uniform float ao; void main(){ vec3 c=vec3(0.); float k=0.; for(int i=0;i<4;i++){ vec2 o=(vec2(i%2,i/2)-.5)*px; c+=min(texture2D(tS,uv0+o).rgb,vec3(9.)); k=max(k,coc(dist(uv0+o))); } gl_FragColor=vec4(c*.25,k); }`);
+    this.pBlur = pass({ tH: { value: this.rtH.texture }, ...cu }, `uniform sampler2D tH; uniform float asp; void main(){ vec4 m=texture2D(tH,uv0); vec3 c=m.rgb; float w=1.,a=0.,k=m.a; for(int i=1;i<${this.level ? 34 : 16};i++){ a+=2.39996; float r=sqrt(float(i)/${this.level ? 34 : 16}.)*.0165; vec4 s=texture2D(tH,uv0+vec2(cos(a),sin(a)*asp)*r); float v=smoothstep(r*.55,r*1.05,s.a*.0165+.0004); v*=1.+dot(s.rgb,vec3(.3))*.7; c+=s.rgb*v; w+=v; k+=s.a*v; } gl_FragColor=vec4(c/w,k/w); }`);
+    this.pBright = pass({ tH: { value: this.rtH.texture } }, 'uniform sampler2D tH; void main(){ vec3 c=texture2D(tH,uv0).rgb; float l=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*smoothstep(.85,2.2,l),1.); }');
+    this.pGauss = pass({ t: { value: null }, d: { value: new T.Vector2() } }, 'uniform sampler2D t; uniform vec2 d; void main(){ vec3 c=texture2D(t,uv0).rgb*.16; float w=.16; for(int i=1;i<9;i++){ float g=.16*exp(-float(i*i)/22.); c+=(texture2D(t,uv0+d*float(i)).rgb+texture2D(t,uv0-d*float(i)).rgb)*g; w+=g*2.; } gl_FragColor=vec4(c/w,1.); }');
+    this.pOut = pass({ tS, tB: { value: this.rtB.texture }, tG: { value: this.q1.texture }, tA: { value: this.rtAO.texture }, tD, ...cu, ex: { value: 1 }, t: { value: 0 }, dark: { value: 0 }, warm: { value: 0 }, res: { value: new T.Vector2() }, aoOn: { value: 1 } }, DEPTH + COC + `uniform sampler2D tS,tB,tG,tA; uniform vec2 px,res; uniform float ex,t,dark,warm,aoOn; float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+      vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
+      void main(){ vec4 b=texture2D(tB,uv0); float k=max(coc(dist(uv0)),b.a*.9); vec2 e=(uv0-.5); vec2 ca=e*dot(e,e)*.006; vec3 s=vec3(texture2D(tS,uv0+ca).r,texture2D(tS,uv0).g,texture2D(tS,uv0-ca).b);
+        vec3 c=mix(s,b.rgb,smoothstep(.06,.34,k)); if(aoOn>.5){ float o=0.; for(int i=0;i<4;i++) o+=texture2D(tA,uv0+(vec2(i%2,i/2)-.5)*px*4.).r; c*=mix(1.,o*.25,.8); }
+        c+=texture2D(tG,uv0).rgb*.62; c*=ex*(1.-.42*smoothstep(.2,.75,dot(e,e)*1.5)); c=aces(c*.82);
+        float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.1); c=mix(c,c*vec3(1.05,1.,.93),.8); c=mix(vec3(.012,.011,.018),vec3(.99,.98,.955),c);
+        c=pow(c,vec3(1./2.2)); float g=h(floor(gl_FragCoord.xy/1.3)+fract(t)*91.)-.5; c+=g*.042*(1.-l*.55); c*=1.-dark; gl_FragColor=vec4(c,1.); }`);
+    this.quad = new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)).setAttribute('uv', new T.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2)), this.pOut); this.quad.frustumCulled = false; this.qs = new T.Scene(); this.qs.add(this.quad); this.qc = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  }
+  size(w, h, dpr) {
+    this.w = w; this.h = h; this.dpr = dpr; this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); const W = Math.round(w * dpr), H = Math.round(h * dpr);
+    this.rtS.setSize(W, H); this.rtS.depthTexture.image.width = W; this.rtS.depthTexture.image.height = H; const f = (r, d) => r.setSize(Math.max(2, Math.ceil(W / d)), Math.max(2, Math.ceil(H / d)));
+    f(this.rtAO, 2); f(this.rtH, 2); f(this.rtB, 2); f(this.q1, 6); f(this.q2, 6); f(this.rtR, 2.4);
+    this.cu.px.value.set(1 / W, 1 / H); this.cu.asp.value = W / H; this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
+  }
+  set({ time, sky, season, event }) {
+    const a = TIMES[time], [sunK, cloud, wet, shade] = SKIES[sky], changedSeason = this.now?.season !== season || this.now?.sky !== sky, changedEvent = this.now?.event !== event; this.now = { time, sky, season, event };
+    const grey = (c, k) => { const q = new T.Color(c), l = q.r * .3 + q.g * .5 + q.b * .2; return q.lerp(new T.Color(l, l, l * 1.06), k); };
+    this.skyU.a.value.set(a.sky[0]); this.skyU.b.value.set(a.sky[1]); this.skyU.c.value.set(a.sky[2]); this.skyU.cl.value = cloud; this.skyU.st.value = a.star; if (cloud > .5) for (const k of 'abc') this.skyU[k].value.copy(grey(this.skyU[k].value, .55).multiplyScalar(.9));
+    this.sun.color.copy(grey(a.sun[0], cloud * .6)); this.sun.intensity = a.sun[1] * sunK; const d = new T.Vector3(...a.sun[2]).normalize(); this.sun.target.position.set(1, 1, 0); this.sun.position.copy(this.sun.target.position).addScaledVector(d, 40); this.sun.shadow.intensity = shade < 1 ? .35 + shade * .5 : 1;
+    const c = this.sun.shadow.camera; c.left = -20; c.right = 20; c.top = 9.5; c.bottom = -9.5; c.near = 8; c.far = 75; c.updateProjectionMatrix();
+    this.hemi.color.copy(grey(a.amb[0], cloud * .5)); this.hemi.groundColor.set(a.amb[1]); this.hemi.intensity = a.amb[2] * (1 + cloud * .25);
+    this.scene.fog.color.copy(grey(a.fog, cloud * .7)); this.haze = wet ? 46 : 60; this.town.hills.forEach((h, i) => h.material.color.copy(this.scene.fog.color).lerp(new T.Color(time === 'yoru' ? '#0d1222' : '#3d5058'), [.55, .28][i]));
+    U.snow.value = sky === 'yuki' ? 1 : 0; U.wet.value = wet; this.lamp = Math.min(1, a.lamp + cloud * (time === 'yoru' ? 0 : .22)); this.town.lamps(this.lamp); this.points.forEach(l => { l.intensity = l.userData.p * (this.lamp * this.lamp * .9 + this.lamp * .1); l.visible = this.lamp > .1; });
+    this.pOut.uniforms.ex.value = a.exp; U.reflOn.value = wet > .5 && this.level > 1 ? 1 : 0;
+    this.envFloor.color.set(time === 'yoru' ? '#1a1820' : '#6d655c'); this.env?.dispose(); this.env = this.pm.fromScene(this.envScene, .03, .1, 120); this.scene.environment = this.env.texture; this.scene.environmentIntensity = time === 'yoru' ? .5 : .55;
+    this.kind = sky === 'ame' ? 0 : sky === 'yuki' ? 1 : season === 'haru' || season === 'aki' ? 2 : -1; this.fall.visible = this.kind >= 0; this.fallU.k.value = this.kind;
+    const F = { 0: ['#cfd8e2', '#b9c6d4'], 1: ['#ffffff', '#e6ecf6'], 2: season === 'haru' ? ['#f3bcc8', '#fbe3e6'] : ['#c9742e', '#d9a23c'] }[this.kind]; if (F) { this.fallU.c1.value.set(F[0]).multiplyScalar(time === 'yoru' ? .4 : .95); this.fallU.c2.value.set(F[1]).multiplyScalar(time === 'yoru' ? .4 : .95); }
+    if (changedEvent) { this.town.event(event); this.town.lamps(this.lamp); } if (changedSeason) this.town.season(season, sky);
+    this.scene.traverse(o => { if (o.isMesh) o.matrixAutoUpdate && o.updateMatrix(); }); this.r.shadowMap.needsUpdate = true;
+  }
+  mirror() { // 濡れた地面に映る街
+    const c = this.cam, m = this.mc ||= new T.PerspectiveCamera(), p = c.position, d = new T.Vector3(0, 0, -1).applyQuaternion(c.quaternion);
+    m.position.set(p.x, -p.y, p.z); m.up.set(0, 1, 0).applyQuaternion(c.quaternion); m.up.y *= -1; m.up.negate(); m.up.set(-m.up.x, -m.up.y, -m.up.z); m.lookAt(p.x + d.x, -(p.y + d.y), p.z + d.z); m.projectionMatrix.copy(c.projectionMatrix); m.projectionMatrixInverse.copy(c.projectionMatrixInverse); m.updateMatrixWorld();
+    U.reflM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
+    m.layers.set(0); m.layers.enable(1); const on = U.reflOn.value; U.reflOn.value = 0; const hide = v => { this.fall.visible = v && this.kind >= 0; for (const f of this.town.floor) f.visible = v; }; hide(false); this.r.setRenderTarget(this.rtR); this.r.render(this.scene, m); U.reflOn.value = on; hide(true);
+  }
+  render(t, focus, { target = null, ap = 1 } = {}) {
+    const r = this.r, q = (m, to) => { this.quad.material = m; r.setRenderTarget(to); r.render(this.qs, this.qc); };
+    U.time.value = t; this.skyU.t.value = t; this.fallU.t.value = t; this.fallU.o.value.x = this.cam.position.x; this.town.tick(t, new Date()); this.cam.updateMatrixWorld();
+    this.scene.fog.near = focus + 1; this.scene.fog.far = focus + this.haze;
+    if (U.reflOn.value) this.mirror();
+    r.setRenderTarget(this.rtS); r.render(this.scene, this.cam);
+    this.cu.foc.value = focus; this.cu.ap.value = ap; const ao = this.level > 0; this.pOut.uniforms.aoOn.value = +ao; if (ao) { const f = 1 / Math.tan(this.cam.fov * Math.PI / 360) / 2; this.pAO.uniforms.pr.value.set(f / this.cam.aspect, f); q(this.pAO, this.rtAO); }
+    q(this.pHalf, this.rtH); q(this.pBlur, this.rtB); q(this.pBright, this.q1); const g = this.pGauss.uniforms; g.t.value = this.q1.texture; g.d.value.set(1.4 / this.q1.width, 0); q(this.pGauss, this.q2); g.t.value = this.q2.texture; g.d.value.set(0, 1.4 / this.q1.height); q(this.pGauss, this.q1);
+    this.pOut.uniforms.t.value = t % 10; q(this.pOut, target);
+  }
+}
+export { PLACES };

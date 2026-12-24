@@ -1,170 +1,174 @@
-import { CONFIG, BUILDINGS, LIVE } from './config.js';
-import { Season, SEASONS, SEASON_NAME, seasonByDate } from './season.js';
-import { Scene, portrait, scrollToZ, maxScroll } from './scene.js';
-import { setupDice } from './dice.js';
-import { ROOMS, setupRooms, nearest } from './rooms.js';
+import { CONFIG, BUILDINGS, RECENT } from './config.js';
+import { ROOMS, setupRooms, addRecent } from './rooms.js';
 import { store } from './store.js';
+import * as recent from './recent.js';
+import * as tilt from './tilt.js';
+import * as moment from './moment.js';
+import { cast, WAY, sunLine } from './dice.js';
 import { load } from './photo.js';
-import { run } from './ui.js';
+import { run, src, toast } from './ui.js';
 import { daysLeft } from './time.js';
 
 // ほかのサイトの中に埋め込まれた時は動かさない（だまして押させる手口を防ぐ）
 if (!CONFIG.preview && self !== top) { document.body.replaceChildren(); throw new Error('埋め込みでは開けません'); }
 
-const $ = id => document.getElementById(id);
+const $ = id => document.getElementById(id), all = q => [...document.querySelectorAll(q)], wait = ms => new Promise(r => setTimeout(r, ms));
 const memo = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* 保存できない端末では覚えないだけ */ } } };
-// いつも街を表示する。管理棟の「見え方」でタイルを選んだ端末だけ、動きのない一覧にする（この端末に覚えておく）
-let tiles = memo.get('shashinbako.view') === 'tiles';
-const calm = () => tiles, listMode = calm;
+// いつも街を出す。管理棟の設定でタイルを選んだ端末と、立体を描けない端末だけ、一覧にする
+let tiles = memo.get('shashinbako.view') === 'tiles', view = null, aim = -1;
+const quick = matchMedia('(prefers-reduced-motion:reduce)');
 
-const fromHash = SEASONS.find(s => location.hash === '#' + s);
-const season = new Season(CONFIG.showSeasonSwitch && fromHash || seasonByDate());
-const scene = new Scene($('stage'), season);
+/* ---- 名前の並びと一覧 ---- */
+$('modes').innerHTML = BUILDINGS.map((b, i) => `<button data-i="${i}">${b.role}</button>`).join('');
+$('list').innerHTML = BUILDINGS.map((b, i) => `<button data-open="${i}" style="--c:${b.color}"><img src="img/${b.id}.jpg" alt=""><b>${b.role}</b><span>${b.line}</span></button>`).join('');
 
-/* ---- 道しるべ・看板・一覧 ---- */
-$('dock').hidden = !CONFIG.showDock;
-$('dock-list').innerHTML = BUILDINGS.map((b, i) => `<button class="stop" data-i="${i}" style="--c:${b.color}"><canvas></canvas><span>${b.role}</span></button>`).join('');
-$('list').innerHTML = BUILDINGS.map((b, i) => `<article style="--c:${b.color}"><canvas></canvas><div><h2>${b.role}</h2><p class="name">${b.name}</p><p>${b.line}</p><button class="main" data-open="${i}">中に入る</button></div></article>`).join('');
-$('dice-open').hidden = !CONFIG.showDice;
-$('dice-open').onclick = setupDice(calm);
-
-function drawIcons() {
-  document.querySelectorAll('.stop canvas').forEach((c, i) => portrait(c, BUILDINGS[i].id, season));
-  if (listMode()) document.querySelectorAll('#list canvas').forEach((c, i) => portrait(c, BUILDINGS[i].id, season));
-}
-
-/* ---- 歩く ---- */
-const per = CONFIG.scrollPerStop;
-let ride = 0, here = null;
-function walkTo(stop) { // 0 は入口、1〜5 が建物
-  const from = scrollY, to = stop * per, ms = calm() ? 0 : Math.min(3200, 1100 + Math.abs(to - from) * .55), t0 = performance.now(), id = ++ride;
-  const go = now => {
-    if (id !== ride) return;
-    const u = ms ? Math.min(1, (now - t0) / ms) : 1, e = u < .5 ? 4 * u ** 3 : 1 - (-2 * u + 2) ** 3 / 2;
-    scrollTo(0, from + (to - from) * e);
-    if (u < 1) requestAnimationFrame(go);
-  };
-  go(t0);
-}
-for (const ev of ['wheel', 'touchstart', 'pointerdown']) addEventListener(ev, () => { ride++; }, { passive: true });
-
-function place() {
-  const u = scrollY / per, n = Math.round(u), at = Math.abs(u - n) < .3 ? n : -1;
-  if (at === here) return;
-  here = at;
-  const b = BUILDINGS[at - 1];
-  $('card').classList.toggle('on', !!b);
-  $('card').inert = !b;
-  $('hello').classList.toggle('on', at === 0);
-  if (b) {
-    $('card').style.setProperty('--c', b.color);
-    $('card').dataset.side = b.side;
-    $('card-role').textContent = b.role; $('card-name').textContent = b.name; $('card-line').textContent = b.line;
-    $('card-open').dataset.open = at - 1;
-    $('card-name').hidden = b.name === b.role;
-  }
-  document.querySelectorAll('.stop').forEach((s, i) => i === at - 1 ? s.setAttribute('aria-current', 'location') : s.removeAttribute('aria-current'));
-}
-let saveTimer;
-addEventListener('scroll', () => { place(); clearTimeout(saveTimer); saveTimer = setTimeout(() => memo.set('shashinbako.place', Math.round(scrollY / per)), 300); }, { passive: true });
-
-/* ---- 建物の中 ---- */
+/* ---- 部屋 ---- */
 let opener, seq = 0;
-async function go(id, view, data) {
-  const i = BUILDINGS.findIndex(b => b.id === id), b = BUILDINGS[i], d = $('room'), main = $('room-body'), n = ++seq;
-  const box = document.createElement('div'), y = d.dataset.at === id + (view || '') ? d.scrollTop : 0;
-  await run(null, () => ROOMS[id](box, view, data));
+const info = id => BUILDINGS.find(b => b.id === id) || RECENT;
+async function go(id, page, data) {
+  const b = info(id), d = $('room'), n = ++seq, box = document.createElement('div'), y = d.dataset.at === id + (page || '') ? d.scrollTop : 0;
+  await run(null, () => ROOMS[id](box, page, data));
   if (n !== seq) return; // 途中で別の部屋へ移った
-  d.style.setProperty('--c', b.color); $('room-role').textContent = b.role;
-  $('room-name').textContent = b.name; $('room-name').hidden = b.name === b.role;
-  main.replaceChildren(box); d.scrollTop = y; d.dataset.at = id + (view || '');
-  portrait($('room-art'), id, season);
+  if (d.dataset.id !== id) hero(id);
+  d.style.setProperty('--c', b.color); d.dataset.id = id; $('room-role').textContent = b.role; $('room-name').textContent = b.name; $('room-name').hidden = b.name === b.role;
+  $('room-body').replaceChildren(box); d.scrollTop = y; d.dataset.at = id + (page || '');
 }
-async function enter(i, x = innerWidth / 2, y = innerHeight / 2) {
+// 部屋の頭に置く写真。いま撮った1枚か、用意した絵
+function hero(id, shot) { const h = $('hero'); h.replaceChildren(); $('room').classList.toggle('nohero', id === 'recent'); if (id === 'recent') return; if (!shot) { shot = new Image(); shot.src = `img/${id}.jpg`; shot.alt = ''; } h.append(shot); }
+async function enter(id, shot) {
   const d = $('room'); if (d.open) return;
-  opener = document.activeElement;
-  await ready; await go(BUILDINGS[i].id); if (d.open) return;
-  d.style.setProperty('--x', x + 'px'); d.style.setProperty('--y', y + 'px');
-  d.classList.remove('leave'); d.showModal(); d.scrollTop = 0;
-  portrait($('room-art'), BUILDINGS[i].id, season);
+  opener = document.activeElement; $('room-body').replaceChildren(); d.dataset.id = ''; d.dataset.at = '';
+  const b = info(id); d.style.setProperty('--c', b.color); $('room-role').textContent = b.role; $('room-name').textContent = b.name; $('room-name').hidden = b.name === b.role;
+  hero(id, shot); d.dataset.id = id; d.classList.toggle('whole', !!shot); d.classList.remove('leave'); d.showModal(); d.scrollTop = 0;
+  const filled = ready.then(() => go(id));
+  if (shot) { await wait(quick.matches ? 60 : 620); d.classList.remove('whole'); }
+  await filled;
 }
-function leave() {
+async function leave() {
   const d = $('room'); if (d.classList.contains('leave')) return;
-  d.classList.add('leave');
-  setTimeout(() => { document.body.append($('toast')); d.close(); d.classList.remove('leave'); opener?.focus?.({ preventScroll: true }); }, calm() ? 0 : 520);
+  d.classList.add('leave'); if (view) { view.zoomTo = 0; wake(); }
+  await wait(quick.matches ? 0 : 320); document.body.append($('toast')); d.close(); d.classList.remove('leave'); $('hero').replaceChildren(); opener?.focus?.({ preventScroll: true });
 }
 $('room').addEventListener('cancel', e => { if (e.target === $('room')) { e.preventDefault(); leave(); } });
 $('room-back').onclick = leave;
 
-// データの変化を、散歩道の絵に映す
+/* ---- データの変化を、街に映す ---- */
+let live = {};
 async function changed() {
-  const [shared, contests, me, near] = [await store.shared(), await store.contests(), await store.me(), await nearest()];
-  LIVE.sharedPhotos = shared.length;
-  LIVE.contestDaysLeft = contests.filter(c => !c.over).slice(0, 3).map(c => daysLeft(c.end));
-  if (near?.[0]) LIVE.spotDirection = Math.sin(near[0].m[1] * Math.PI / 180);
-  const pins = me ? (await store.pins()).slice(0, 4) : [];
-  LIVE.pins = await Promise.all(pins.map(async p => { const b = await createImageBitmap(await load(p.thumb)), s = Math.min(b.width, b.height); return createImageBitmap(b, (b.width - s) / 2, (b.height - s) / 2, s, s, { resizeWidth: 224, resizeHeight: 224 }); }));
+  const [shared, contests, me, mine] = [await store.shared(), await store.contests(), await store.me(), await recent.all()];
+  const pins = me ? await store.pins() : [], cut = async p => { const b = await createImageBitmap(await load(p.thumb)), s = Math.min(b.width, b.height); return createImageBitmap(b, (b.width - s) / 2, (b.height - s) / 2, s, s, { resizeWidth: 192, resizeHeight: 192 }); };
+  live = { shared: shared.length, days: contests.filter(c => !c.over).slice(0, 3).map(c => daysLeft(c.end)), pins: view ? await Promise.all(pins.slice(0, 10).map(cut)) : [] };
+  $('recent-face').innerHTML = mine[0] ? `<img src="${src(mine[0].thumb)}" alt="">` : '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 5"/></svg>';
+  view?.look.town.setLive(live); wake();
 }
-// 見え方を替える。街に戻した時は、管理棟の前に立つ
-function setView(v) {
-  tiles = v; memo.set('shashinbako.view', v ? 'tiles' : 'walk'); setMode();
-  const y = v ? 0 : BUILDINGS.length * per; scrollTo(0, y); if (!v) scene.z = scrollToZ(y);
-}
-setupRooms({ go, changed, setView, isTiles: () => tiles });
+function setView(v) { tiles = v; memo.set('shashinbako.view', v ? 'tiles' : 'town'); setMode(); if (!v && !view) boot().then(() => ready).then(changed); }
+setupRooms({ go, changed, setView, isTiles: () => tiles, motion: { on: tilt.moves, set: tilt.set } });
 const ready = store.start().then(changed).catch(e => console.error(e));
 
-document.addEventListener('click', e => {
-  const s = e.target.closest('.stop'), o = e.target.closest('[data-open]');
-  if (s) walkTo(+s.dataset.i + 1);
-  else if (o) { const r = o.getBoundingClientRect(); enter(+o.dataset.open, r.x + r.width / 2, r.y + r.height / 2); }
-});
-$('start').onclick = () => walkTo(1);
-$('home').onclick = () => walkTo(0);
-// 絵をさわると、ぷるんと揺れる。目の前の建物なら中へ、遠くの建物ならそこまで歩く
-$('stage').addEventListener('click', e => {
-  const r = $('stage').getBoundingClientRect(), h = scene.hit(e.clientX - r.x, e.clientY - r.y); if (!h) return;
-  scene.poke.set(h.o, 0);
-  if (typeof h.o !== 'number') return;
-  if (here === h.o + 1) setTimeout(() => enter(h.o, e.clientX, e.clientY), calm() ? 0 : 420); else walkTo(h.o + 1);
-});
-$('stage').addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { const h = scene.hit(e.clientX, e.clientY); $('stage').style.cursor = h ? 'pointer' : ''; } });
-addEventListener('keydown', e => {
-  if (document.querySelector('dialog[open]') || listMode()) return;
-  const n = scrollY / per, d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-  if (d) { e.preventDefault(); walkTo(Math.max(0, Math.min(BUILDINGS.length, d > 0 ? Math.floor(n + .05) + 1 : Math.ceil(n - .05) - 1))); }
-});
+/* ---- ファインダー ---- */
+const reach = () => { const d = $('deck').getBoundingClientRect(), wide = innerHeight < 520; return wide ? [44, 16, innerWidth - d.left] : [66, innerHeight - d.top + 6, 0]; };
+function look(i, now) { // その物の方を向く
+  if (!view) return; view.to = Math.max(0, Math.min(5, i)); if (now || quick.matches) { view.at = view.to; view.vel = 0; } mark(); memo.set('shashinbako.place', view.to); wake();
+}
+function mark() {
+  const i = view ? Math.round(view.to) : -1; if (i === aim) return; aim = i; const b = BUILDINGS[i]; if (!b) return;
+  all('#modes button').forEach((x, n) => n === i ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current'));
+  $('modes').style.setProperty('--i', i); $('cap-name').textContent = b.name; $('cap-line').textContent = b.line; $('shutter').setAttribute('aria-label', `${b.name}を撮って、${b.role}を開く`);
+  const s = $('modes').children[i]; $('modes').scrollTo({ left: s.offsetLeft - ($('modes').clientWidth - s.offsetWidth) / 2, behavior: quick.matches ? 'auto' : 'smooth' });
+}
+let busy = false;
+async function shoot(i = view.to) {
+  if (busy || document.querySelector('dialog[open]')) return; busy = true;
+  try {
+    const ask = tilt.askOnce(); // 許可を聞く窓は、指で押した直後でないと開けない
+    if (i !== view.to) { look(i); for (let n = 0; n < 60 && Math.abs(view.at - i) > .04; n++) await wait(33); }
+    await ask;
+    $('blades').classList.add('shut'); await wait(110);
+    view.zoom = view.zoomTo = 1; view.at = i; view.vel = 0; view.sway = [0, 0];
+    const id = BUILDINGS[i].id;
+    if (id === 'dice') { document.body.classList.add('rolling'); view.draw(); await wait(60); $('blades').classList.remove('shut'); wake(); await roll(true); return; }
+    const pic = view.shot(1400); await enterSoon(id, pic);
+  } finally { busy = false; }
+}
+async function enterSoon(id, pic) { const p = enter(id, pic); await wait(50); $('blades').classList.remove('shut'); await p; }
+async function roll(first) {
+  const d = $('dice'), r = cast(); $('dice-out').textContent = first ? '' : 'ころころ…'; $('dice-theme').textContent = ''; $('dice-sun').textContent = sunLine(); d.classList.remove('done');
+  if (first) { opener = document.activeElement; d.showModal(); }
+  $('dice-roll').disabled = true; wake(); await (view ? view.roll(r.way, quick.matches) : wait(0));
+  $('dice-out').textContent = WAY[r.way]; $('dice-theme').textContent = `お題：${r.theme}`; d.classList.add('done'); $('dice-roll').disabled = false;
+}
+function endDice() { $('dice').close(); document.body.classList.remove('rolling'); if (view) view.zoomTo = 0; wake(); opener?.focus?.({ preventScroll: true }); }
+$('dice-roll').onclick = () => roll(); $('dice-close').onclick = endDice; $('dice').addEventListener('cancel', e => { e.preventDefault(); endDice(); }); $('dice').onclick = e => { if (e.target === $('dice') && $('dice').classList.contains('done')) endDice(); };
+$('shutter').onclick = () => shoot();
+$('modes').onclick = e => { const b = e.target.closest('[data-i]'); if (b) look(+b.dataset.i); };
+$('list').onclick = e => { const b = e.target.closest('[data-open]'); if (!b) return; const id = BUILDINGS[b.dataset.open].id; id === 'dice' ? roll(true) : enter(id); };
+$('recent').onclick = () => enter('recent');
+$('camera').onchange = e => { const f = [...e.target.files]; e.target.value = ''; run(null, async () => { await addRecent(f); await changed(); await enter('recent'); }); };
 
-/* ---- 季節（見本用の切り替え） ---- */
-const sw = $('season'); sw.hidden = !CONFIG.showSeasonSwitch;
-const label = () => { $('season-now').textContent = SEASON_NAME[season.name]; sw.setAttribute('aria-label', `季節の見本: いまは${SEASON_NAME[season.name]}。押すと次の季節`); };
-sw.onclick = () => {
-  season.set(SEASONS[(SEASONS.indexOf(season.name) + 1) % 4]); label();
-  if (listMode()) { season.tick(9); }
-  setTimeout(drawIcons, calm() ? 0 : 1700);
+// 指で左右に見わたす。物をさわると、それを撮る
+let drag = null;
+const stage = $('stage');
+stage.addEventListener('pointerdown', e => { if (!view || busy || drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, at: view.at, t: performance.now(), far: 0, lx: e.clientX, v: 0 }; stage.setPointerCapture(e.pointerId); wake(); });
+stage.addEventListener('pointermove', e => {
+  if (!view) return;
+  if (!drag) { if (e.pointerType === 'mouse' && tilt.moves()) { view.swayTo = [e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1]; wake(); } return; }
+  if (e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.far = Math.max(drag.far, Math.hypot(dx, dy)); drag.v = drag.v * .6 + (e.clientX - drag.lx) * .4; drag.lx = e.clientX;
+  if (drag.far > 8) { const n = drag.at - dx / Math.min(innerWidth, 620) * 1.05; view.at = n < 0 ? n * .3 : n > 5 ? 5 + (n - 5) * .3 : n; view.to = Math.max(0, Math.min(5, Math.round(view.at))); mark(); if (tilt.moves() && !tilt.usesTilt()) view.swayTo = [Math.max(-1, Math.min(1, -dx / 260)), Math.max(-1, Math.min(1, dy / 260))]; }
+});
+const lift = e => {
+  if (!drag || e.pointerId !== drag.id) return; const g = drag; drag = null; if (!tilt.usesTilt() && e.pointerType !== 'mouse') view.swayTo = [0, 0];
+  if (g.far <= 8 && e.type === 'pointerup') { const r = stage.getBoundingClientRect(), i = view.hit(e.clientX - r.x, e.clientY - r.y); if (i >= 0) shoot(i); return; }
+  const flick = Math.abs(g.v) > 5 ? -Math.sign(g.v) : 0, base = Math.round(g.at); view.vel = -g.v / innerWidth * 30;
+  look(flick ? (Math.abs(view.at - base) > .5 ? Math.round(view.at) : base + flick) : Math.round(view.at)); if (quick.matches) view.at = view.to;
 };
-label();
+stage.addEventListener('pointerup', lift); stage.addEventListener('pointercancel', lift);
+addEventListener('keydown', e => { if (!view || tiles || document.querySelector('dialog[open]')) return; const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); look(view.to + d); } });
 
-/* ---- 動かす。歩いていない時は1秒30コマに落として、電池を守る ---- */
-let last = 0, active = 0;
+/* ---- 街の様子 ---- */
+let pickNow = null; // 見本で選んだ様子
+function dress() {
+  const m = { ...moment.now(), ...pickNow }; $('now').textContent = `${moment.NAMES.time[m.time]}・${moment.NAMES.sky[m.sky]}`;
+  if (view && JSON.stringify(m) !== JSON.stringify(view.look.now)) view.look.set(m); wake(); return m;
+}
+if (CONFIG.preview) {
+  const box = $('try'), draw = () => { const m = { ...moment.now(), ...pickNow }; box.querySelector('div').innerHTML = [['time', '時間'], ['sky', '天気'], ['season', '季節'], ['event', '行事']].map(([k, n]) => `<fieldset><legend>${n}</legend>${Object.entries(moment.NAMES[k]).map(([v, t]) => `<button data-k="${k}" data-v="${v}" aria-pressed="${m[k] === v}">${t}</button>`).join('')}</fieldset>`).join(''); };
+  $('now').onclick = () => { draw(); box.hidden = !box.hidden; $('now').setAttribute('aria-expanded', !box.hidden); };
+  box.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.k) { pickNow = { ...moment.now(), ...pickNow, [b.dataset.k]: b.dataset.v }; dress(); draw(); } else if (b.dataset.reset !== undefined) { pickNow = null; dress(); draw(); } else { box.hidden = true; $('now').setAttribute('aria-expanded', 'false'); } };
+} else { $('now').disabled = true; $('try').hidden = true; }
+
+/* ---- 動かす。見えている時だけ、止まっている時は1秒30コマ ---- */
+let last = 0, seen = 0, slow = [], dirty = true;
+let dpr = Math.min(devicePixelRatio || 1, +memo.get('shashinbako.dpr') || 2);
+function wake() { dirty = true; }
 function frame(now) {
   requestAnimationFrame(frame);
-  if (document.hidden || listMode() || $('room').open && !$('room').classList.contains('leave') && now - active > 900) return;
-  if (!$('room').open) active = now;
-  const target = scrollToZ(scrollY), moving = Math.abs(target - scene.z) > .002 || season.from;
-  if (!moving && now - last < 31) return;
-  const dt = Math.min(.05, (now - last) / 1000); last = now;
-  scene.tick(dt, target); scene.draw();
+  if (!view || document.hidden || tiles || $('room').open && !$('room').classList.contains('leave')) { last = now; return; }
+  const frozen = quick.matches || !tilt.moves(), moving = view.moving || drag || view.rolling; if (!moving && !dirty && (frozen || now - last < 31)) return;
+  const gap = now - last, dt = Math.min(.05, gap / 1000); last = now; dirty = false; view.step(frozen && !moving ? 0 : dt, !!drag && drag.far > 8); view.draw(); if (view.moving) dirty = true; place(moving);
+  // 重い端末では、少しずつ絵を粗くして軽さを守る
+  if (moving && gap < 400 && ++seen > 6) { slow.push(gap); if (slow.length >= 24) { slow.sort((a, b) => a - b); const mid = slow[12]; slow = []; if (mid > 27 && dpr > .9) { dpr = Math.max(.85, dpr * .8); memo.set('shashinbako.dpr', dpr.toFixed(2)); if (dpr <= 1) memo.set('shashinbako.level', 1); size(); } } }
 }
+function place(moving) { // ピントの枠
+  const f = $('focus'), i = view.to, on = Math.abs(view.at - i) < .06 && view.zoomTo === 0 && view.zoom < .1 && !busy; f.classList.toggle('on', on); if (!on) return;
+  const r = view.frame(i), W = innerWidth, x0 = Math.max(16, r[0]), y0 = Math.max(60, r[1]), x1 = Math.min(W - 16, r[2]), y1 = Math.min(innerHeight - view.pad[1] - 4, r[3]); f.style.transform = `translate(${x0.toFixed(1)}px,${y0.toFixed(1)}px)`; f.style.width = x1 - x0 + 'px'; f.style.height = y1 - y0 + 'px'; void moving;
+}
+function size() { if (!view || !stage.clientWidth) return; const w = stage.clientWidth, h = stage.clientHeight, most = Math.sqrt(2.1e6 / (w * h)); view.size(w, h, Math.min(dpr, most), reach()); wake(); }
+new ResizeObserver(size).observe(stage);
 
-function setMode() {
-  document.body.classList.toggle('calm', calm());
-  document.body.classList.toggle('listing', listMode());
-  $('walk').style.height = listMode() ? '' : `calc(${maxScroll()}px + 100vh)`;
-  scene.resize(); drawIcons(); here = null; place();
+async function boot() {
+  if (view) return;
+  try {
+    const { View } = await import('./town/view.js'); if (tiles) return;
+    const level = memo.get('shashinbako.level') !== null ? +memo.get('shashinbako.level') : (navigator.deviceMemory || 8) <= 3 ? 1 : 2; view = new View(stage, level);
+    const was = memo.get('shashinbako.place'); view.at = view.to = CONFIG.rememberPlace && was !== null && was >= 0 && was <= 5 ? +was : 2; size(); mark(); dress(); view.draw(); view.draw(); document.body.classList.add('ready');
+    stage.addEventListener('webglcontextlost', e => { e.preventDefault(); location.reload(); }, { once: true });
+    document.fonts?.load('40px "Zen Antique"', '灯台写真店整理と編集アパート共有掲示板大会管理棟締切まで日').then(() => document.fonts.load('700 40px "Zen Kaku Gothic New"', 'スポット整理と編集共有大会営業中いたします')).then(() => { view.look.town.retype(); wake(); }).catch(() => {});
+  } catch (e) { console.error(e); view = null; document.body.classList.add('flat'); tiles = true; setMode(); toast('この端末では立体の街を描けないため、一覧で表示しています。'); }
 }
-new ResizeObserver(() => { scene.resize(); drawIcons(); }).observe($('stage'));
-setMode();
-const saved = +memo.get('shashinbako.place');
-if (CONFIG.rememberPlace && !listMode() && saved > 0 && saved <= BUILDINGS.length) { history.scrollRestoration = 'manual'; scrollTo(0, saved * per); scene.z = scrollToZ(saved * per); place(); }
-document.fonts?.load('30px "Yusei Magic"', '写真箱スポット整理共有大会管理棟').catch(() => {});
+function setMode() { document.body.classList.toggle('listing', tiles); $('list').inert = !tiles; aim = -1; if (view) { mark(); size(); } }
+setMode(); tilt.start((x, y) => { if (view && !drag) { view.swayTo = [x, y]; } });
+if (!tiles) boot().then(() => ready).then(changed); else $('cap-name').textContent = '';
+moment.weather().then(dress); setInterval(() => { if (!document.hidden) moment.weather().then(dress); }, 60e3);
 requestAnimationFrame(frame);
+if (!CONFIG.preview && location.hash === '#junbi') ready.then(() => enter('office'));

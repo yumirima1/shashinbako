@@ -11,7 +11,7 @@ const no = m => { throw new Rule(m); };
 const MOVED = [['桜井二見ヶ浦', '桜井二見ヶ浦の鳥居', 33.63936, 130.19709], ['芥屋の大門', '芥屋の大門', 33.59645, 130.1076], ['大濠公園', '大濠公園', 33.58612, 130.37636], ['福岡城跡', '舞鶴公園', 33.58584, 130.38417], ['シーサイドももち', 'ももち浜', 33.59543, 130.35516], ['櫛田神社', '櫛田神社', 33.59307, 130.41068], ['筥崎宮', '筥崎宮', 33.6175, 130.41535]];
 let S = null, db = null;
 const id = () => crypto.randomUUID();
-const box = () => new Promise(ok => { try { const r = indexedDB.open('shashinbako', 1); r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => ok(null); } catch { ok(null); } });
+const box = () => new Promise(ok => { try { const r = indexedDB.open('shashinbako-mihon', 1); r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => ok(null); } catch { ok(null); } });
 const req = r => new Promise((ok, ng) => { r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error); });
 
 export async function start() {
@@ -80,7 +80,7 @@ export async function logout() { S.me = null; await save(); }
 export async function rename(nick) { const m = user(); m.nick = nickOk(nick, m.id); await save('ニックネームを変えた'); }
 export async function repass(old, pass) { const m = user(); gate(); if (!await same(old, m.pass)) await miss('いまの合言葉が違います。'); m.pass = await hash(passOk(pass)); await save('自分の合言葉を変えた'); }
 
-/* ---- しずくの家 ---- */
+/* ---- 写真店 ---- */
 const own = pid => { const m = user(), p = S.pins.find(x => x.id === pid && x.by === m.id); if (!p) no('写真が見つかりません。'); return p; };
 export const pins = async () => { const m = user(); return S.pins.filter(p => p.by === m.id).sort((a, b) => b.at - a.at); };
 export async function pin({ blob, thumb, tags, maybe }, replace) {
@@ -94,7 +94,7 @@ export async function label(pid, { tags, maybe }) { const p = own(pid); if (tags
 export async function edited(pid, { blob, thumb }) { const p = own(pid); if (blob.size > RULES.bytes) no('写真が大きすぎます。'); Object.assign(p, { blob, thumb, edited: true }); await save('写真を編集した'); }
 export async function unpin(pid) { own(pid); S.pins = S.pins.filter(p => p.id !== pid); await save('写真を外した'); }
 
-/* ---- 窓だらけの丘 ---- */
+/* ---- アパート ---- */
 export async function shared() {
   const m = member(S.me);
   return S.shared.map(p => ({ ...p, nick: nickOf(p.by), mine: p.by === m?.id, can: p.by === m?.id || !!m?.staff, notes: S.notes.filter(n => n.photo === p.id).map(n => ({ ...n, nick: nickOf(n.by), can: n.by === m?.id || !!m?.staff })) })).sort((a, b) => b.at - a.at);
@@ -113,7 +113,7 @@ export async function addNote(sid, words) { const m = user(); if (!S.shared.some
 export async function delNote(nid) { const n = S.notes.find(x => x.id === nid); if (!n) return; owns(n.by); S.notes = S.notes.filter(x => x.id !== nid); await save('付箋をはがした'); }
 export async function report(sid, why) { if (!S.shared.some(x => x.id === sid)) no('写真が見つかりません。'); if (S.reports.filter(r => !r.done && r.photo === sid).length < 5) S.reports.push({ id: id(), photo: sid, at: Date.now(), why: text(why, 200, '理由'), done: false }); await save(); }
 
-/* ---- 風の発着場 ---- */
+/* ---- 掲示板 ---- */
 export async function contests() {
   const m = member(S.me), t = today();
   return S.contests.map(c => ({ ...c, can: c.by === m?.id || !!m?.staff, stamp: S.stamps.find(s => s.contest === c.id && s.by === m?.id)?.at, over: c.end < t }))
@@ -130,7 +130,7 @@ export async function saveContest(c) {
 export async function delContest(cid) { const c = S.contests.find(x => x.id === cid); if (!c) return; owns(c.by); S.contests = S.contests.filter(x => x.id !== cid); S.stamps = S.stamps.filter(s => s.contest !== cid); await save('大会を消した'); }
 export async function stamp(cid, on) { const m = user(); S.stamps = S.stamps.filter(s => !(s.contest === cid && s.by === m.id)); if (on) S.stamps.push({ contest: cid, by: m.id, at: Date.now() }); await save(); }
 
-/* ---- 背伸びする塔 ---- */
+/* ---- 灯台 ---- */
 export async function spots() { const m = member(S.me); return S.spots.map(s => ({ ...s, can: !!m && (s.by === m.id || m.staff) })); }
 export async function saveSpot(s) {
   const m = user(); if (!(s.lat > 33.41 && s.lat < 33.74 && s.lon > 130.04 && s.lon < 130.53)) no('地図の中から、場所を選んでください。');
