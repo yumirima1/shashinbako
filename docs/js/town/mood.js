@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { Kit } from './kit.js';
+import { Kit, U } from './kit.js';
 import { rnd, reseed } from './tex.js';
 
 // 行事の日だけの空と光。書いた所だけ、いつもの時間の色に重ねる。orb は空の月や太陽 [色, 大きさ, 明るさ]
@@ -26,14 +26,25 @@ const MOODS = {
   dontaku: { asa: { sky: ['#4a8fc6', '#92c4de', '#f0e8d2'], lamp: .35 }, hiru: { sky: ['#2c7ac0', '#66aede', '#d4e9ec'], lamp: .3, exp: 1.14 } },
   yamakasa: { asa: { sky: ['#4a84ac', '#e0a878', '#ffd694'], sun: ['#ffc888', 3.8, [-.75, .42, .62]], lamp: .45, fog: '#e2c49c' }, hiru: { sky: ['#2468ac', '#5fa4d2', '#cfe2e0'], lamp: .2 } },
   hanabi: { yoru: { sky: ['#050d18', '#0a1f30', '#1c3a48'], amb: ['#5a86a6', '#33302e', 1.35] } },
+  ebisu: { asa: { sky: ['#6f9abc', '#eec08c', '#ffdf9e'], lamp: .45 }, hiru: { sky: ['#2f74b2', '#70b0d6', '#d6e6e4'], lamp: .3 } },
+  ohanami: { asa: { sky: ['#8fbad2', '#e6d2d6', '#fdeae0'], lamp: .35, exp: 1.08 }, hiru: { sky: ['#62a6d2', '#b0d2e2', '#f8e4e4'], lamp: .25, exp: 1.16 }, yugata: { sky: ['#6a7090', '#d89c98', '#fdc8a8'] }, yoru: { sky: ['#081420', '#142c40', '#3a4656'], amb: ['#8a90a4', '#4a3a3c', 1.5], exp: 1.42 } },
+  obon: { yugata: { sky: ['#24405a', '#8a7068', '#f0a878'], lamp: .8 }, yoru: { sky: ['#040d18', '#0b2134', '#1e3c4a'], lamp: .8, exp: 1.36 } },
+  lightup: { yugata: { sky: ['#1c3048', '#5a5a68', '#c88a6a'], lamp: .85 }, yoru: { sky: ['#050e18', '#0e2432', '#22404a'], amb: ['#5a8494', '#3a3028', 1.3], exp: 1.38 } },
+  koyo: { asa: { sky: ['#6fa0c0', '#d8ccb4', '#fbe0b0'], sun: ['#ffd8a0', 3.8, [-.75, .48, .62]] }, hiru: { sky: ['#3f86bc', '#8ebcd0', '#ecdcc0'], sun: ['#ffe8bc', 4.1, [-.42, .85, .62]], exp: 1.14 }, yugata: { sky: ['#4c5a7c', '#cf8a64', '#ffb468'] }, yoru: { amb: ['#7a8a8c', '#4a3626', 1.4], exp: 1.4 } },
+  toji: { asa: { sky: ['#5a7c9c', '#d8a484', '#ffd2a0'], sun: ['#ffc890', 3.4, [-.8, .3, .6]], lamp: .55 }, hiru: { sky: ['#5f88ac', '#c8b8a8', '#fbdcae'], sun: ['#ffdcaa', 3.6, [-.6, .42, .62]], lamp: .45 }, yugata: { sky: ['#14263a', '#5a4a50', '#d87e50'], lamp: .9, star: .5 }, yoru: { star: 1.4, exp: 1.36 } },
+  shashin: { asa: { lamp: .4 }, hiru: { sky: ['#3578b4', '#74b0d2', '#d6e4de'], lamp: .3, exp: 1.14 } },
+  ryusei: { dark: 1, yugata: { sky: ['#1a2c44', '#4a5a72', '#d89a78'], lamp: .4, star: .7 }, yoru: { sky: ['#030a14', '#071a2a', '#12303e'], sun: ['#9cc0d8', 1.3, [-.5, .85, .5]], amb: ['#4a7896', '#23252c', 1.35], lamp: .34, exp: 1.45, star: 1.5 }, met: { yugata: .4, yoru: 1 } },
+  jazz: { yugata: { sky: ['#22384c', '#8a5a4a', '#f0944e'], sun: ['#ff9a5c', 3.4, [.85, .3, .55]], lamp: .88, fog: '#9a6a50' }, yoru: { sky: ['#060f1a', '#10283a', '#2c4650'], amb: ['#5a7f96', '#3a2c26', 1.25], exp: 1.34 } },
   hojoya: { yoru: { sky: ['#08121c', '#152a36', '#33463f'], amb: ['#6c8c98', '#3a322a', 1.35], exp: 1.35 } },
   tsukimi: { yoru: { sky: ['#0a1826', '#16344a', '#3d5a5e'], sun: ['#d8e0c0', 1.7, [.45, .8, .5]], amb: ['#6c93a8', '#33302e', 1.4], exp: 1.35 }, orbs: { yugata: ['#ffe2a0', .036, 1], yoru: ['#ffedb8', .04, 1.15] } },
   omisoka: { yugata: { sky: ['#1d3245', '#5c6670', '#c79a78'], lamp: .85 }, yoru: { sky: ['#05101b', '#0c2233', '#1f3a4a'], amb: ['#5a86a6', '#2a2a30', 1.4], exp: 1.35 }, any: 1 },
   tanabata: { yoru: { sky: ['#04101f', '#0a2740', '#1f4a5c'], amb: ['#527fa3', '#2a2a30', 1.3] }, yugata: { star: .5 }, river: { yoru: 1, yugata: .35 } },
 };
 export function mood(event, time, sky, base) {
-  const m = MOODS[event]; if (!m || !m.any && sky !== 'hare') return { a: base };
-  return { a: { ...base, ...m[time] }, orb: m.orb || m.orbs?.[time], river: m.river?.[time] || 0, dim: event === 'halloween' };
+  const m = MOODS[event], clear = sky === 'hare' || m?.any && sky === 'kumori', falls = sky === 'ame' || sky === 'yuki'; if (!m) return { a: base };
+  // 雨や雪の行事は、ふだんの雨の空に灯りを足す。月や花火は、雨の合間（gap）にだけ見せる
+  const a = clear || m.any ? { ...base, ...m[time] } : base, some = { orb: m.orb || m.orbs?.[time], river: m.river?.[time] || 0, met: m.met?.[time] || 0 };
+  return { a: falls && !m.dark ? { ...a, lamp: Math.max(a.lamp, .72) } : a, ...(clear || falls ? some : {}), gap: falls && !!(some.orb || some.river || some.met || event === 'hanabi' && time === 'yoru'), dim: event === 'halloween' };
 }
 
 const at = (g, x, y, z) => { g.position.set(x, y, z); return g; };
@@ -63,7 +74,7 @@ function kites() {
     const tm = new T.MeshStandardMaterial({ color: '#f4ecda', roughness: .9, side: T.DoubleSide }); for (const d of [-1, 1]) { const o = new T.Mesh(new T.PlaneGeometry(.06, 1.1 * s).translate(0, -.55 * s, 0), tm); o.position.set(d * .24 * s, -.52 * s, 0); k.add(o); }
     const l = new T.Mesh(new T.CylinderGeometry(.006, .006, 7, 4).translate(0, -3.5, 0), new T.MeshBasicMaterial({ color: '#d8d0c0' })); l.rotation.x = .5; l.rotation.z = -.35; k.add(l); g.add(k); all.push([k, x, y, i]);
   }
-  g.userData.tick = t => { for (const [k, x, y, i] of all) { k.position.x = x + Math.sin(t * .5 + i * 2) * .22; k.position.y = y + Math.sin(t * .8 + i) * .16; k.rotation.z = Math.sin(t * .9 + i * 1.3) * .12; k.rotation.x = -.2 + Math.sin(t * .6 + i) * .08; } }; g.userData.tick(0); return g;
+  g.userData.tick = t => { g.visible = U.wet.value < .5 && U.snow.value < .5; for (const [k, x, y, i] of all) { k.position.x = x + Math.sin(t * .5 + i * 2) * .22; k.position.y = y + Math.sin(t * .8 + i) * .16; k.rotation.z = Math.sin(t * .9 + i * 1.3) * .12; k.rotation.x = -.2 + Math.sin(t * .6 + i) * .08; } }; g.userData.tick(0); return g;
 }
 // 七夕の吹き流し
 function streamers() {

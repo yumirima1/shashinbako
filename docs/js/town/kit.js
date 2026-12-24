@@ -54,10 +54,11 @@ export function makeMaterials() {
         float pud = smoothstep(.42, .62, n2(vW.xz * .55 + 3.) * .7 + n2(vW.xz * 2.1) * .3);
         vec3 nn = (normal - normalize(vNormal)) * (1. - pud * .8);
         vec4 q = uReflM * vec4(vW, 1.); vec2 ruv = q.xy / q.w + nn.xy * .035;
+        { vec2 rp = vW.xz * 2.4, rc0 = floor(rp), rf = fract(rp) - .5 + (vec2(h2(rc0 + 7.), h2(rc0 + 19.)) - .5) * .5; float ph = fract(uTime * .8 + h2(rc0)), rl = length(rf); ruv += rf / max(rl, .02) * sin((rl - ph * .45) * 60.) * smoothstep(.09, 0., abs(rl - ph * .45)) * (1. - ph) * .012 * pud; }
         float dv = mix(.022, .004, pud); vec3 rc = vec3(0.);
         for (int i = -2; i <= 2; i++) rc += texture2D(uRefl, ruv + vec2(float(i) * dv * .25, float(i) * dv)).rgb;
         float fr = pow(1. - clamp(dot(normalize(vViewPosition), normalize(vNormal)), 0., 1.), 2.);
-        outgoingLight = mix(outgoingLight, rc * .2, uWet * mix(.22, .62, pud) * (.45 + .55 * fr) * (1. - sn) * upF);
+        outgoingLight = mix(outgoingLight, rc * .3, uWet * mix(.22, .62, pud) * (.45 + .55 * fr) * (1. - sn) * upF);
       }` }); };
   g('road'); g('stone');
   MATS.sea = patch(new T.MeshStandardMaterial({ color: '#2f5a66', roughness: .16, metalness: .1, normalMap: wave(), normalScale: new T.Vector2(.5, .5), vertexColors: false }), { flat: true, nosnow: true, key: 'sea' });

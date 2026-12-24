@@ -10,6 +10,7 @@ const TIMES = { // 空の上・中・地平、日の光の色・強さ・向き�
   yugata: { sky: ['#4a5f86', '#c39c8a', '#fcc28a'], sun: ['#ffb074', 4.4, [.85, .34, .55]], amb: ['#98a0d0', '#7a5f58', 1.5], lamp: .62, fog: '#c7a096', exp: 1.18, star: .12 },
   yoru: { sky: ['#07131f', '#0f2738', '#234252'], sun: ['#93bcd6', 1.05, [-.5, .85, .5]], amb: ['#4c7796', '#2a2a30', 1.25], lamp: 1, fog: '#193543', exp: 1.3, star: 1 },
 };
+const TREE = { hina: 'momo', ohanami: 'mankai', koyo: 'momiji' }; // 行事の日だけの木
 const SKIES = { hare: [1, 0, 0, 1], kumori: [.34, .72, 0, .55], ame: [.16, .9, 1, .3], yuki: [.26, .85, .12, .45] }; // 日の光、雲、濡れ、影の濃さ
 export const TIME_NAME = { asa: '朝', hiru: '昼', yugata: '夕方', yoru: '夜' }, SKY_NAME = { hare: '晴れ', kumori: 'くもり', ame: '雨', yuki: '雪' };
 
@@ -34,16 +35,17 @@ export class Look {
     this.flash = 0; this.t = 0;
   }
   makeSky() {
-    this.skyU = { a: { value: new T.Color() }, b: { value: new T.Color() }, c: { value: new T.Color() }, cl: { value: 0 }, st: { value: 0 }, sd: { value: new T.Vector3() }, sc: { value: new T.Color() }, t: { value: 0 }, orb: { value: new T.Vector4() }, orbC: { value: new T.Color() }, river: { value: 0 } };
+    this.skyU = { a: { value: new T.Color() }, b: { value: new T.Color() }, c: { value: new T.Color() }, cl: { value: 0 }, st: { value: 0 }, sd: { value: new T.Vector3() }, sc: { value: new T.Color() }, t: { value: 0 }, orb: { value: new T.Vector4() }, orbC: { value: new T.Color() }, river: { value: 0 }, met: { value: 0 } };
     this.sky = new T.Mesh(new T.SphereGeometry(100, 32, 20), new T.ShaderMaterial({ uniforms: this.skyU, side: T.BackSide, depthWrite: false, fog: false,
       vertexShader: 'varying vec3 d; void main(){ d=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: `uniform vec3 a,b,c,sd,sc,orbC; uniform vec4 orb; uniform float cl,st,t,river; varying vec3 d;
+      fragmentShader: `uniform vec3 a,b,c,sd,sc,orbC; uniform vec4 orb; uniform float cl,st,t,river,met; varying vec3 d;
         float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);} float f4(vec2 p){return n(p)*.5+n(p*2.1+7.)*.27+n(p*4.3)*.15+n(p*9.1)*.08;}
         void main(){ vec3 v=normalize(d); float y=v.y; vec3 k=mix(c,b,smoothstep(-.03,.07,y)); k=mix(k,a,smoothstep(.04,.24,y));
           vec2 q=vec2(atan(v.x,-v.z)*7.,y*22.); float w=f4(q+vec2(t*.006,0.)); float m=smoothstep(.5-cl*.4,.95-cl*.3,w); vec3 grey=vec3(dot(k,vec3(.3,.5,.2))); k=mix(k,mix(k,grey,.65)*.86,cl*.8); vec3 lit=mix(c,vec3(1.),.35)*mix(.95,.72,cl)*mix(1.,.3,st); k=mix(k,mix(lit,grey*.78,cl),m*.72);
           vec2 g=vec2(atan(v.x,-v.z),y)*95.; vec2 id=floor(g); float r=h(id); float s=step(.965,r)*smoothstep(.42,.0,length(fract(g)-.5))*(r-.95)*24.; k+=s*st*(1.-cl)*(1.-m)*smoothstep(.02,.2,y);
           if(river>0.){ float az=atan(v.x,-v.z), f=(y-.115-.03*sin(az*5.+.6))/.045, band=exp(-f*f)*(.35+.9*f4(vec2(az*16.,y*42.))); k+=vec3(.2,.27,.36)*band*river*.62; vec2 g2=vec2(az,y)*210., i2=floor(g2); float r2=h(i2+9.); k+=vec3(.9,.95,1.)*step(.9,r2)*smoothstep(.45,.05,length(fract(g2)-.5))*band*river*(.35+.65*h(i2+3.)*(.7+.3*sin(t*1.7+r2*400.)));
-            float tt=mod(t,9.)/.9, n0=floor(t/9.); if(tt<1.){ vec2 q2=vec2(az-orb.x+.05-h(vec2(n0,2.))*.1,y-.17+h(vec2(n0,5.))*.04)+vec2(tt*.09,tt*.045); float along=dot(q2,vec2(-.894,-.447)), off=dot(q2,vec2(-.447,.894)); k+=vec3(1.)*smoothstep(-.05,0.,along)*step(along,0.)*smoothstep(.0012,.0,abs(off))*sin(tt*3.14)*.9*river; } }
+            float tt=mod(t,9.)/.9, n0=floor(t/9.); if(tt<1.){ vec2 q2=vec2(az-orb.x+.05-h(vec2(n0,2.))*.1,y-.17+h(vec2(n0,5.))*.04)+vec2(tt*.09,tt*.045); float along=dot(q2,vec2(-.894,-.447)), off=dot(q2,vec2(-.447,.894)); k+=vec3(1.)*smoothstep(-.05,0.,along)*step(along,0.)*smoothstep(.0021,.0004,abs(off))*sin(tt*3.14)*.9*river; } }
+          if(met>0.){ for(int i=0;i<7;i++){ float fi=float(i), tq=t*.42+fi*.373, n1=floor(tq), tt=fract(tq)/.34; if(tt<1.){ vec2 o0=vec2(orb.x-.13+h(vec2(n1,fi))*.2,orb.y-.05+h(vec2(fi,n1+4.))*.13); vec2 dr=normalize(vec2(-.86,-.36-h(vec2(n1+2.,fi))*.35)); vec2 q4=vec2(atan(v.x,-v.z),y)-o0-dr*tt*.11; float al=dot(q4,-dr), of=abs(dot(q4,vec2(-dr.y,dr.x))); float len=.07; k+=vec3(.95,.98,1.)*step(0.,al)*pow(max(0.,1.-al/len),1.6)*smoothstep(.0013,.0002,of)*sin(tt*3.14)*2.4*met*(.5+.5*h(vec2(fi,n1))); } } }
           if(orb.z>0.){ vec2 q3=vec2(atan(v.x,-v.z),y)-orb.xy; float r3=length(q3), veil=1.-m*.45; float disc=smoothstep(orb.z,orb.z*.95,r3); float spot=orb.w>1.2?1.:.72+.28*smoothstep(.3,.65,n(q3/orb.z*1.7+3.)*.7+n(q3/orb.z*4.+8.)*.3); k=mix(k,orbC*1.25*spot*orb.w,disc*veil); k+=orbC*(exp(-max(0.,r3-orb.z)*26.)*.3*orb.w*(1.-disc)); }
           gl_FragColor=vec4(k,1.); }` }));
     this.sky.layers.set(1); this.sky.renderOrder = -1; this.scene.add(this.sky);
@@ -54,14 +56,14 @@ export class Look {
   makeFall() {
     const n = this.level ? 760 : 380, g = new T.InstancedBufferGeometry(), b = new T.PlaneGeometry(1, 1); g.index = b.index; g.attributes.position = b.attributes.position; g.attributes.uv = b.attributes.uv; g.instanceCount = n;
     g.setAttribute('s', new T.InstancedBufferAttribute(Float32Array.from({ length: n * 4 }, Math.random), 4));
-    this.fallU = { t: { value: 0 }, k: { value: 0 }, c1: { value: new T.Color() }, c2: { value: new T.Color() }, o: { value: new T.Vector3() }, a: { value: 1 } };
+    this.fallU = { t: { value: 0 }, k: { value: 0 }, c1: { value: new T.Color() }, c2: { value: new T.Color() }, o: { value: new T.Vector3() }, a: { value: 1 }, d: { value: .13 } };
     this.fall = new T.Mesh(g, new T.ShaderMaterial({ uniforms: this.fallU, transparent: true, depthWrite: false, side: T.DoubleSide,
-      vertexShader: `attribute vec4 s; uniform float t,k; uniform vec3 o; varying vec2 u; varying float m; varying float fade;
+      vertexShader: `attribute vec4 s; uniform float t,k,d; uniform vec3 o; varying vec2 u; varying float m; varying float fade;
         void main(){ u=uv; m=s.w; vec3 box=vec3(18.,11.,12.); float sp=k<.5?13.+s.w*4.:(k<1.5?.75+s.w*.55:.55+s.w*.5);
           vec3 p=s.xyz*box; p.y=mod(p.y-t*sp,box.y); if(k>.5){p.x+=sin(t*(.5+s.w)+s.x*40.)*.5+t*.12;p.z+=cos(t*(.4+s.z)+s.y*30.)*.35;} p.x=mod(p.x-o.x,box.x)+o.x-box.x*.5; p.z=mod(p.z,box.z)-3.;
           vec4 q=modelViewMatrix*vec4(p,1.); vec2 z=position.xy; if(k<.5) z*=vec2(.012,.62); else if(k<1.5) z*=.05+s.w*.06; else { float a=t*(1.+s.w*2.)+s.x*30.; float f=cos(a*1.3+s.y*9.); z*=vec2(.12,.075)*vec2(1.,.35+.65*abs(f)); z=mat2(cos(a),-sin(a),sin(a),cos(a))*z; }
-          q.xy+=z; fade=smoothstep(3.,8.,-q.z)*(k>1.5?step(s.z,.13):1.); gl_Position=projectionMatrix*q; }`,
-      fragmentShader: `uniform float k,a; uniform vec3 c1,c2; varying vec2 u; varying float m,fade; void main(){ vec2 p=u-.5; float al; if(k<.5) al=.3*smoothstep(.5,.1,abs(p.x))*smoothstep(.5,.2,abs(p.y)); else if(k<1.5) al=.85*smoothstep(.5,.12,length(p)); else al=smoothstep(.5,.44,length(p*vec2(1.,1.+.5*u.x))); al*=fade*a; if(al<.01) discard; gl_FragColor=vec4(mix(c1,c2,m),al); }` }));
+          q.xy+=z; fade=smoothstep(3.,8.,-q.z)*(k>1.5?step(s.z,d):1.); gl_Position=projectionMatrix*q; }`,
+      fragmentShader: `uniform float k,a; uniform vec3 c1,c2; varying vec2 u; varying float m,fade; void main(){ vec2 p=u-.5; float al; if(k<.5) al=.4*smoothstep(.5,.1,abs(p.x))*smoothstep(.5,.2,abs(p.y)); else if(k<1.5) al=.85*smoothstep(.5,.12,length(p)); else al=smoothstep(.5,.44,length(p*vec2(1.,1.+.5*u.x))); al*=fade*a; if(al<.01) discard; gl_FragColor=vec4(mix(c1,c2,m),al); }` }));
     this.fall.frustumCulled = false; this.fall.layers.set(1); this.scene.add(this.fall);
   }
   makePost() {
@@ -99,9 +101,9 @@ export class Look {
     this.cu.px.value.set(1 / W, 1 / H); this.cu.asp.value = W / H; this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
   }
   set({ time, sky, season, event }) {
-    const { a, orb, river = 0, dim } = mood(event, time, sky, TIMES[time]), [sunK, cloud, wet, shade] = dim && sky === 'kumori' ? [.8, .45, 0, .6] : SKIES[sky], changedSeason = this.now?.season !== season || this.now?.sky !== sky || (this.now?.event === 'hina') !== (event === 'hina'), changedEvent = this.now?.event !== event; this.now = { time, sky, season, event };
+    const { a, orb, river = 0, met = 0, gap, dim } = mood(event, time, sky, TIMES[time]), [sunK, cloud, wet, shade] = dim && sky === 'kumori' ? [.8, .45, 0, .6] : SKIES[sky], changedSeason = this.now?.season !== season || this.now?.sky !== sky || TREE[this.now?.event] !== TREE[event], changedEvent = this.now?.event !== event; this.now = { time, sky, season, event };
     const grey = (c, k) => { const q = new T.Color(c), l = q.r * .3 + q.g * .5 + q.b * .2; return q.lerp(new T.Color(l, l, l * 1.06), k); };
-    this.skyU.a.value.set(a.sky[0]); this.skyU.b.value.set(a.sky[1]); this.skyU.c.value.set(a.sky[2]); this.skyU.cl.value = cloud; this.skyU.st.value = a.star; this.skyU.river.value = river; this.skyU.orb.value.set(0, 0, orb?.[1] || 0, orb?.[2] || 0); this.skyU.orbC.value.set(orb?.[0] || '#000'); if (cloud > .5) for (const k of 'abc') this.skyU[k].value.copy(grey(this.skyU[k].value, .55).multiplyScalar(.9));
+    this.skyU.a.value.set(a.sky[0]); this.skyU.b.value.set(a.sky[1]); this.skyU.c.value.set(a.sky[2]); this.skyU.cl.value = cloud; this.skyU.st.value = a.star; this.show = { cloud, star: a.star, river, met, orb: orb?.[2] || 0, gap, was: -1 }; this.skyU.orb.value.set(0, 0, orb?.[1] || 0, orb?.[2] || 0); this.skyU.orbC.value.set(orb?.[0] || '#000'); if (cloud > .5) for (const k of 'abc') this.skyU[k].value.copy(grey(this.skyU[k].value, .55).multiplyScalar(.9));
     this.sun.color.copy(grey(a.sun[0], cloud * .6)); this.sun.intensity = a.sun[1] * sunK; const d = new T.Vector3(...a.sun[2]).normalize(); this.sun.target.position.set(1, 1, 0); this.sun.position.copy(this.sun.target.position).addScaledVector(d, 40); this.sun.shadow.intensity = shade < 1 ? .35 + shade * .5 : 1;
     const c = this.sun.shadow.camera; c.left = -20; c.right = 20; c.top = 9.5; c.bottom = -9.5; c.near = 8; c.far = 75; c.updateProjectionMatrix();
     this.hemi.color.copy(grey(a.amb[0], cloud * .5)); this.hemi.groundColor.set(a.amb[1]); this.hemi.intensity = a.amb[2] * (1 + cloud * .25);
@@ -109,9 +111,9 @@ export class Look {
     U.snow.value = sky === 'yuki' ? 1 : 0; U.wet.value = wet; this.lamp = Math.min(1, a.lamp + cloud * (time === 'yoru' ? 0 : .22)); this.town.lamps(this.lamp); this.points.forEach(l => { l.intensity = l.userData.p * (this.lamp * this.lamp * .9 + this.lamp * .1); l.visible = this.lamp > .1; });
     this.pOut.uniforms.ex.value = a.exp; U.reflOn.value = wet > .5 && this.level > 1 ? 1 : 0;
     this.envFloor.color.set(time === 'yoru' ? '#1a1820' : '#6d655c'); this.env?.dispose(); this.env = this.pm.fromScene(this.envScene, .03, .1, 120); this.scene.environment = this.env.texture; this.scene.environmentIntensity = time === 'yoru' ? .5 : .55;
-    this.kind = sky === 'ame' ? 0 : sky === 'yuki' ? 1 : season === 'haru' || season === 'aki' ? 2 : -1; this.fall.visible = this.kind >= 0; this.fallU.k.value = this.kind;
+    this.town.rain(sky === 'ame', event); this.kind = sky === 'ame' ? 0 : sky === 'yuki' ? 1 : season === 'haru' || season === 'aki' ? 2 : -1; this.fallU.d.value = event === 'ohanami' || event === 'koyo' ? .42 : .13; this.fall.visible = this.kind >= 0; this.fallU.k.value = this.kind;
     const F = { 0: ['#cfd8e2', '#b9c6d4'], 1: ['#ffffff', '#e6ecf6'], 2: season === 'haru' ? ['#f3bcc8', '#fbe3e6'] : ['#c9742e', '#d9a23c'] }[this.kind]; if (F) { this.fallU.c1.value.set(F[0]).multiplyScalar(time === 'yoru' ? .4 : .95); this.fallU.c2.value.set(F[1]).multiplyScalar(time === 'yoru' ? .4 : .95); }
-    if (changedEvent) { this.town.event(event); this.town.lamps(this.lamp); } if (changedSeason) this.town.season(event === 'hina' ? 'momo' : season, sky);
+    if (changedEvent) { this.town.event(event); this.town.lamps(this.lamp); } if (changedSeason) this.town.season(TREE[event] || season, sky);
     this.scene.traverse(o => { if (o.isMesh) o.matrixAutoUpdate && o.updateMatrix(); }); this.r.shadowMap.needsUpdate = true;
   }
   // 描くための準備（シェーダー）を、まとめて並行に済ませる。待つ間も画面は固まらない
@@ -133,7 +135,10 @@ export class Look {
     U.time.value = t; this.skyU.t.value = t;
     this.fallU.t.value = t; this.fallU.o.value.x = this.cam.position.x; this.town.tick(t, new Date()); this.cam.updateMatrixWorld();
     { // 月と太陽は、どの建物を見ていても画面の右上の空に置く。空の丸い天井のどこに当たるかを求める
-      const C = this.cam.position, f = new T.Vector3(.5, .8, .5).unproject(this.cam).sub(C).normalize(), b = C.dot(f), P = f.multiplyScalar(-b + Math.sqrt(b * b - C.lengthSq() + 1e4)).add(C).multiplyScalar(.01), o = this.skyU.orb.value; o.x = Math.atan2(P.x, -P.z); o.y = P.y; } this.town.view(this.cam, t);
+      const C = this.cam.position, f = new T.Vector3(.5, .8, .5).unproject(this.cam).sub(C).normalize(), b = C.dot(f), P = f.multiplyScalar(-b + Math.sqrt(b * b - C.lengthSq() + 1e4)).add(C).multiplyScalar(.01), o = this.skyU.orb.value; o.x = Math.atan2(P.x, -P.z); o.y = P.y; } 
+    { // 雨の合間。雨の行事では、ときどき雨が弱まって雲が切れ、月や花火が見える
+      const s = this.show, u = (t + 22) % 46, S = (a, b, x) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); }, g = s.gap ? S(23, 28, u) * (1 - S(41, 46, u)) : s.cloud > .5 ? 0 : 1, y = this.skyU; if (s.was !== g) { s.was = g; y.cl.value = s.cloud * (s.gap ? 1 - .65 * g : 1); y.st.value = s.gap ? s.star * g : s.star; y.river.value = s.river * g; y.met.value = s.met * g; y.orb.value.w = s.orb * g; this.fallU.a.value = s.gap ? 1 - .9 * g : 1; }
+      this.town.view(this.cam, t, g); }
     this.scene.fog.near = focus + 1; this.scene.fog.far = focus + this.haze;
     if (U.reflOn.value) this.mirror();
     r.setRenderTarget(this.rtS); r.render(this.scene, this.cam);

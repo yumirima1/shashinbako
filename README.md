@@ -26,6 +26,7 @@ python3 -m http.server 8000 --directory docs
 | `js/town/snow.js` | 雪の日に屋根や看板へ載せる、厚みのある雪 |
 | `js/town/mood.js` | 行事の日だけの空と光、霧、こうもり、凧、吹き流し |
 | `js/town/fest.js` | 後から足した行事の飾り |
+| `js/town/rain.js` | 雨の日の傘。行事の日は灯りのともる和傘、梅雨は色とりどりの傘 |
 | `js/town/tex.js` | れんが、木、瓦などの絵を端末の中で作る |
 | `js/town/town.js` | 街の形、看板、街路樹、行事の飾り |
 | `js/town/look.js` | 光、空、天気、ピントとぼけ、映り込み |
