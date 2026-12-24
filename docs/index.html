@@ -11,14 +11,16 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data: https://vfkvzrssuveepnspszqi.supabase.co; connect-src 'self' blob: https://vfkvzrssuveepnspszqi.supabase.co https://api.open-meteo.com; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob: data: https://vfkvzrssuveepnspszqi.supabase.co; connect-src 'self' blob: https://vfkvzrssuveepnspszqi.supabase.co https://api.open-meteo.com; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="same-origin">
 <meta name="robots" content="noindex,nofollow,noimageindex">
 <meta name="description" content="高校の写真部のための、撮っている最中のお供。">
 <meta name="theme-color" content="#121116">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/font.css">
+<link rel="preload" href="font/kaku-500-1.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="font/kaku-700-1.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="font/antique-1.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="modulepreload" href="js/main.js">
 <link rel="modulepreload" href="js/rooms.js">
 <link rel="modulepreload" href="js/store.js">
@@ -41,7 +43,7 @@
   <p id="warm">キャップを外しています</p>
   <div id="finder" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   <div id="focus" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-  <header><span id="mark">写真箱</span><button id="lean" hidden>傾きで動かす</button><button id="now" aria-expanded="false" aria-controls="try"></button></header>
+  <header><span id="mark">写真箱</span><button id="help" aria-label="使い方">?</button><button id="lean" hidden>傾きで動かす</button><button id="now" aria-expanded="false" aria-controls="try"></button></header>
   <section id="try" aria-label="見本の切り替え" hidden><p>見本用の切り替えです。本番では、日付と福岡市の天気に合わせて変わります。</p><div></div><footer><button data-reset>いまの日時に戻す</button><button data-shut>とじる</button></footer></section>
   <nav id="list" aria-label="機能の一覧"></nav>
   <div id="deck">

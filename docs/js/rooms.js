@@ -11,8 +11,11 @@ import { nextSun, clock, jpDate, daysLeft, seasonBox, today } from './time.js';
 
 // 建物の中。どの部屋も (部屋の要素, 行き先, 受け取った値) で組み立てる。
 // go(部屋, 画面, 値) で移動、changed() で街の絵に反映する。
-let go, changed, setView, isTiles, motion, took, guide;
-export function setupRooms(o) { ({ go, changed, setView, isTiles, motion, took, guide } = o); }
+let go, changed, setView, isTiles, motion, took, help;
+export function setupRooms(o) { ({ go, changed, setView, isTiles, motion, took, help } = o); }
+// 「くわしく」は、使い方のその項目を開く
+const more = (at, t = 'くわしく') => `<button type="button" class="plain" data-help="${at}">${t}</button>`;
+document.addEventListener('click', e => { const b = e.target.closest('[data-help]'); if (b) help(b.dataset.help); });
 const $$ = (el, q) => [...el.querySelectorAll(q)];
 const icon = {
   show: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14v10H3zM6 11l3-3 2 2 2-2 2 3M10 14v3"/></svg>', star: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5l2.3 4.8 5.2.7-3.8 3.7.9 5.2-4.6-2.5-4.6 2.5.9-5.2L2.5 8l5.2-.7z"/></svg>', cal: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14v12H3zM3 9h14M7 3v4M13 3v4"/></svg>',
@@ -26,11 +29,11 @@ const needLogin = (el, room, view, what) => { el.innerHTML = `<div class="empty"
 
 /* ==== 写真店：整理と編集 ==== */
 async function care(el) {
-  if (!await store.me()) return needLogin(el, 'care', '', 'お気に入りの写真を10枚まで、洗濯バサミで留めておけます。留めた写真は、自分だけが見られます。');
+  if (!await store.me()) return needLogin(el, 'care', '', 'お気に入りの写真を10枚まで留めておけます。自分だけに見えます。');
   const list = await store.pins();
-  el.innerHTML = `<div class="bar"><p class="count"><b>${list.length}</b> / ${RULES.pins}枚</p><label class="main file">${icon.plus}写真を留める<input type="file" accept="image/*" multiple></label></div><p class="hint">お気に入りを${RULES.pins}枚まで留めて、編集や共有をする所です。ログインすれば、どの端末でも見られます。</p>
+  el.innerHTML = `<div class="bar"><p class="count"><b>${list.length}</b> / ${RULES.pins}枚</p><label class="main file">${icon.plus}写真を留める<input type="file" accept="image/*" multiple></label></div>
     <ul class="rope">${Array.from({ length: RULES.pins }, (_, i) => { const p = list[i]; return p ? `<li><button data-id="${p.id}" style="--r:${(i * 37 % 9) - 4}deg"><img src="${src(p.thumb)}" alt="留めた写真 ${i + 1}枚目${p.tags.length ? '（' + esc(p.tags.join('、')) + '）' : ''}">${p.edited ? '<em>編集済み</em>' : ''}${p.maybe ? '<em class="m">大会かも</em>' : ''}</button></li>` : '<li class="none"><i></i></li>'; }).join('')}</ul>
-    <p class="hint">ここに留まるのは、小さくした写真です。元の写真は、スマホから消さないでね。</p>`;
+    <p class="hint">自分だけに見えます。元の写真は、スマホから消さないでね。${more('photo')}</p>`;
   el.querySelector('input').onchange = e => { const i = e.target, f = [...i.files]; if (f.length) run(null, () => addPins(f.map(blob => ({ blob })), list).finally(() => { i.value = ''; })); };
   $$(el, '[data-id]').forEach(b => { b.onclick = () => showPin(list.find(p => p.id === b.dataset.id)); });
 }
@@ -41,9 +44,9 @@ async function addPins(items, list) {
   if (items.length > 1) { const r = await steps('写真を小さくしています', items, shrink); if (r.stop) return; bad = r.bad; }
   else { toast('写真を小さくしています…'); await shrink(items[0]); }
   if (!outs.length) throw new Error('選んだ写真は、この端末では開けませんでした。');
-  const many = outs.length > 1, room = most - list.length, note = [over && `一度に留められるのは${most}枚までなので、はじめの${most}枚を選びました。`, bad && `${bad}枚は開けませんでした。`, many && '写真を押すと、留めるかどうかを選べます。'].filter(Boolean).join('');
+  const many = outs.length > 1, room = most - list.length, note = [over && `一度に${most}枚までなので、はじめの${most}枚です。`, bad && `${bad}枚は開けませんでした。`, many && '留めない写真は、押して外せます。'].filter(Boolean).join('');
   const v = await sheet(`<h3>${many ? '<b id="many"></b>枚を留める' : 'この写真を留める'}</h3>${note ? `<p>${note}</p>` : ''}${many ? `<div class="grid pick">${outs.map((o, i) => `<label><input type="checkbox" name="in" value="${i}" checked><img src="${src(o.thumb)}" alt="${i + 1}枚目"></label>`).join('')}</div>` : `<img class="big" src="${src(outs[0].blob)}" alt="選んだ写真">`}
-    <h4>タグ${many ? '（全部に付く。後で1枚ずつ変えられます）' : ''}</h4>${chips(TAGS, [], 'タグ')}<label class="check"><input type="checkbox" id="maybe"><span>大会に出すかも（公開できないようにする）</span></label><button class="main wide"></button>`,
+    <h4>タグ${many ? '（全部に付きます）' : ''}</h4>${chips(TAGS, [], 'タグ')}<label class="check"><input type="checkbox" id="maybe"><span>大会に出すかも（公開しない）</span></label><button class="main wide"></button>`,
   (d, close) => {
     const ok = d.querySelector('.wide'), chosen = () => many ? $$(d, '[name=in]:checked').map(i => outs[i.value]) : outs;
     const count = () => { const n = chosen().length; if (many) d.querySelector('#many').textContent = n; ok.disabled = !n; ok.textContent = n > room ? '次へ' : '留める'; };
@@ -59,7 +62,7 @@ async function addPins(items, list) {
   toast(`${n > 1 ? n + '枚を' : ''}留めました。元の写真は、スマホから消さないでね。`);
 }
 // 10枚を超える時：「何を外す？」と聞き、編集していたらスマホに保存するかも同時に聞く
-const whichOut = (list, need) => sheet(`<h3>何を外す？${need > 1 ? `（${need}枚）` : ''}</h3><p>留められるのは${RULES.pins}枚までです。外した写真は、ここから消えます。スマホの元の写真はそのまま残ります。</p>
+const whichOut = (list, need) => sheet(`<h3>何を外す？${need > 1 ? `（${need}枚）` : ''}</h3><p>留められるのは${RULES.pins}枚まで。外すとここから消えます。スマホの元の写真は残ります。</p>
   <div class="grid pick">${list.map((p, i) => `<label><input type="${need > 1 ? 'checkbox' : 'radio'}" name="out" value="${p.id}"><img src="${src(p.thumb)}" alt="${i + 1}枚目">${p.edited ? '<em>編集済み</em>' : ''}</label>`).join('')}</div>
   <label class="check keep" hidden><input type="checkbox" checked><span>編集した写真を、スマホに保存してから外す</span></label><button class="main wide" disabled>外して留める</button>`,
 (d, close) => {
@@ -75,7 +78,7 @@ async function showPin(p) {
   const match = (await store.contests()).filter(c => !c.over && c.tags.some(t => p.tags.includes(t)));
   const act = await sheet(`<img class="big" src="${src(p.blob)}" alt="留めた写真"><p class="meta">${jpDate(p.at)}に留めた${p.edited ? '・<b>編集済み</b>' : ''}</p>
     <div class="row wrap"><button class="main" data-a="edit">編集する</button><button class="sub" data-a="share"${p.maybe ? ' disabled' : ''}>共有する</button><button class="sub" data-a="out">外す</button></div>
-    <h4>タグ</h4>${chips(TAGS, p.tags, 'タグ')}<label class="check"><input type="checkbox" id="maybe"${p.maybe ? ' checked' : ''}><span>大会に出すかも（公開できないようにする）</span></label>
+    <h4>タグ</h4>${chips(TAGS, p.tags, 'タグ')}<label class="check"><input type="checkbox" id="maybe"${p.maybe ? ' checked' : ''}><span>大会に出すかも（公開しない）</span></label>
     ${match.length ? `<h4>同じタグの大会</h4><ul class="lines">${match.map(c => `<li><b>${esc(c.name)}</b><span>あと${daysLeft(c.end)}日</span></li>`).join('')}</ul>` : ''}`,
   (d, close) => {
     $$(d, '[data-a]').forEach(b => { b.onclick = () => close(b.dataset.a); });
@@ -231,7 +234,7 @@ async function tower(el) {
   };
   const card = s => { q('#picked').innerHTML = s ? `<div class="spot">${way(s)}<div><h3>${esc(s.name)}</h3>${tag(s)}${s.note ? `<p>${esc(s.note)}</p>` : ''}<div class="row wrap">${act(s)}</div></div></div>` : ''; };
   const pick = id => sorted().find(s => s.id === id);
-  const near = () => { fill(); changed(); };
+  const near = fill;
   // 「行きたい」の印。自分だけに見える
   async function want(id) {
     if (!me) { if (await ask('「行きたい」の印を付ける', '印は、ログインした部員が付けられます。自分だけに見えます。', [['y', '管理棟でログインする', 'main'], ['', 'やめる']])) go('office', 'login', { room: 'spot' }); return; }
@@ -293,9 +296,8 @@ export async function addRecent(files) {
 }
 async function recentView(el) {
   const list = await recent.all();
-  el.innerHTML = `<p class="hint lead">この端末の中だけの置き場所です。とっておきたい写真は「留める」を押すと、写真店に入ります。</p><div class="bar"><p class="count"><b>${list.length}</b>枚</p><div class="row">${list.length > 1 ? '<button class="sub" data-many>まとめて留める</button>' : ''}<label class="sub file">カメラ<input type="file" accept="image/*" capture="environment"></label></div></div><label class="main wide file pickall">${icon.plus}スマホの写真から選ぶ<input type="file" accept="image/*" multiple></label><p class="hint">一度に${RULES.atOnce}枚まで。たくさん選ぶと、iPhoneが写真を用意するまで少し待つことがあります。</p>
-    ${list.length ? `<div class="three">${list.map((p, i) => `<button data-id="${p.id}"><img loading="lazy" src="${src(p.thumb)}" alt="${jpDate(p.at)}の写真 ${i + 1}枚目">${p.edited ? '<em>編集済み</em>' : ''}</button>`).join('')}</div>` : '<div class="empty"><p>まだ写真がありません。スマホの写真から選ぶか、「カメラ」で撮ると、ここに並びます。</p></div>'}
-    <p class="hint">写真箱のカメラで撮った写真は、開いて「保存」を押すと、スマホの写真にも残ります。</p>`;
+  el.innerHTML = `<div class="bar"><p class="count"><b>${list.length}</b>枚</p><div class="row">${list.length > 1 ? '<button class="sub" data-many>まとめて留める</button>' : ''}<label class="sub file">カメラ<input type="file" accept="image/*" capture="environment"></label></div></div><label class="main wide file pickall">${icon.plus}スマホの写真から選ぶ（${RULES.atOnce}枚まで）<input type="file" accept="image/*" multiple></label>    ${list.length ? `<div class="three">${list.map((p, i) => `<button data-id="${p.id}"><img loading="lazy" src="${src(p.thumb)}" alt="${jpDate(p.at)}の写真 ${i + 1}枚目">${p.edited ? '<em>編集済み</em>' : ''}</button>`).join('')}</div>` : '<div class="empty"><p>まだ写真がありません。</p></div>'}
+    <p class="hint">この端末の中だけに置きます。ここのカメラで撮った写真は、開いて「保存」するとスマホにも残ります。${more('photo')}</p>`;
   $$(el, 'input').forEach(i => { i.onchange = () => run(null, async () => { const f = [...i.files]; if (!f.length) return; try { await addRecent(f); } finally { i.value = ''; } await changed(); await go('recent'); }); });
   // まとめて留める：押した順に選び、下のボタンで留める
   let pick = null; const cells = $$(el, '[data-id]'), bar = document.createElement('div'); bar.className = 'picking'; bar.hidden = true; bar.innerHTML = '<button class="sub">やめる</button><button class="main"></button>'; el.append(bar);
@@ -338,15 +340,15 @@ const form = (el, fn) => { const f = el.querySelector('form'); f.onsubmit = e =>
 // この端末の見え方。ログインしていなくても変えられる
 function viewSetting(el) {
   const s = document.createElement('section'); s.className = 'narrow';
-  s.innerHTML = '<h4>この端末の見え方</h4><div class="tabs"><button type="button" data-t="">街を撮る</button><button type="button" data-t="1">タイルで表示</button></div><p class="hint">タイルで表示にすると、動きのない一覧になります。</p>';
+  s.innerHTML = '<h4>この端末の見え方</h4><div class="tabs"><button type="button" data-t="">街を撮る</button><button type="button" data-t="1">タイルで表示</button></div>';
   const mark = () => $$(s, '[data-t]').forEach(b => b.setAttribute('aria-pressed', !!b.dataset.t === isTiles()));
   $$(s, '[data-t]').forEach(b => { b.onclick = () => { setView(!!b.dataset.t); mark(); toast(b.dataset.t ? 'タイルで表示にしました。' : '街を撮る表示にしました。'); }; });
   mark();
   const m = document.createElement('div');
-  m.innerHTML = '<h4>街の動き</h4><div class="tabs"><button type="button" data-g="1">動かす</button><button type="button" data-g="">止める</button></div><p class="hint">スマホの傾きや指の動きに合わせて、街がほんの少しだけ動きます。傾きの値は、保存も送信もしません。</p>' + (took() ? `<p class="hint">今回の起動：${took()}</p>` : '') + '<p class="src">街の天気：<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a>（CC BY 4.0）。福岡市の天気だけを聞き、現在位置は送りません。</p>';
+  m.innerHTML = '<h4>街の動き</h4><div class="tabs"><button type="button" data-g="1">動かす</button><button type="button" data-g="">止める</button></div>' + (took() ? `<p class="hint">今回の起動：${took()}</p>` : '') + '<p class="src">街の天気：<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a>（CC BY 4.0）。福岡市の天気だけを聞き、現在位置は送りません。</p>';
   const mk = () => $$(m, '[data-g]').forEach(b => b.setAttribute('aria-pressed', !!b.dataset.g === motion.on()));
   $$(m, '[data-g]').forEach(b => { b.onclick = async () => { await motion.set(!!b.dataset.g); mk(); toast(motion.on() ? '街が少し動くようにしました。' : '街の動きを止めました。'); }; });
-  mk(); s.append(m); const h = document.createElement('button'); h.type = 'button'; h.className = 'sub'; h.textContent = '最初の案内をもう一度見る'; h.onclick = guide; s.append(h); el.append(s);
+  mk(); s.append(m); const h = document.createElement('button'); h.type = 'button'; h.className = 'sub'; h.textContent = '使い方'; h.onclick = () => help(); s.append(h); el.append(s);
 }
 async function office(el, view, data) { await officeView(el, view, data); if (!view || view === 'login') viewSetting(el); }
 async function officeView(el, view = '', data) {
@@ -363,11 +365,11 @@ function login(el, next, mode = 'join') {
   if (!CONFIG.preview && location.hash === '#junbi') T.setup = '準備';
   el.dataset.title = { join: '登録する', back: 'ログイン', renew: '合言葉の再設定', setup: '準備' }[mode];
   el.innerHTML = `<div class="narrow"><div class="tabs">${Object.entries(T).map(([k, n]) => `<button data-m="${k}" aria-pressed="${k === mode}">${n}</button>`).join('')}</div>${demo}<form>
-    ${{ join: '<p>最初の一回だけ、部の合言葉で入ります。次からこの端末では、何も聞かれません。</p>' + field('club', '部の合言葉', clubField, 'ひらがなでも入れられます。') + field('nick', 'ニックネーム', 'maxlength="12" autocomplete="username" required', '共有した写真に出ます。本名は使わないでください。') + field('pass', '自分の合言葉', newPass, `${RULES.passMin}文字以上。機種変更の時に使います。ひらがなは「見せる」を押すと打てます。`),
-    back: '<p>機種変更をした時は、ここから戻れます。</p>' + field('nick', 'ニックネーム', 'maxlength="12" autocomplete="username" required') + field('pass', '自分の合言葉', 'type="password" autocomplete="current-password" required', 'ひらがなは「見せる」を押すと打てます。') + '<p class="hint">自分の合言葉を忘れた時は、係の人に「再設定」を頼んでください。</p>',
-    renew: '<p>係の人が「再設定」の印を付けたら、ここで新しい合言葉を決められます。</p>' + field('club', '部の合言葉', clubField, 'ひらがなでも入れられます。') + field('nick', 'ニックネーム', 'maxlength="12" autocomplete="username" required') + field('pass', '新しい自分の合言葉', newPass, `${RULES.passMin}文字以上`),
+    ${{ join: field('club', '部の合言葉', clubField) + field('nick', 'ニックネーム', 'maxlength="12" autocomplete="username" required', '本名は使わないでください') + field('pass', '自分の合言葉', newPass, `${RULES.passMin}文字以上。機種変更で使うので、忘れないように`),
+    back: field('nick', 'ニックネーム', 'maxlength="12" autocomplete="username" required') + field('pass', '自分の合言葉', 'type="password" autocomplete="current-password" required', '忘れた時は、係に「再設定」を頼んでください'),
+    renew: '<p>先に、係に「再設定」を頼んでください。</p>' + field('club', '部の合言葉', clubField) + field('nick', 'ニックネーム', 'maxlength="12" autocomplete="username" required') + field('pass', '新しい自分の合言葉', newPass, `${RULES.passMin}文字以上`),
     setup: '<p>写真箱を最初に開く時だけ使います。ここで登録した人が、最初の係になります。</p>' + field('key', '準備の鍵', 'type="password" autocomplete="off" required') + field('club', 'これから使う部の合言葉', newClub, `${RULES.passMin}文字以上`) + field('nick', 'ニックネーム', 'maxlength="12" autocomplete="username" required') + field('pass', '自分の合言葉', newPass, `${RULES.passMin}文字以上`) }[mode]}
-    <button class="main wide">${{ join: '登録して入る', back: '入る', renew: '決めて入る', setup: '写真箱を始める' }[mode]}</button></form></div>`;
+    <button class="main wide">${{ join: '登録して入る', back: '入る', renew: '決めて入る', setup: '写真箱を始める' }[mode]}</button></form>${more('join', '登録と合言葉の説明')}</div>`;
   $$(el, '[data-m]').forEach(b => { b.onclick = () => { login(el, next, b.dataset.m); viewSetting(el); document.getElementById('room-role').textContent = el.dataset.title; }; });
   form(el, async () => {
     const v = { key: el.querySelector('#key')?.value, club: el.querySelector('#club')?.value.trim(), nick: val(el, 'nick'), pass: val(el, 'pass') };
@@ -384,7 +386,7 @@ async function drawers(el, me) {
 }
 async function shareView(el, me, data) {
   const [list, w, t] = await Promise.all([store.pins(), store.shareLeft(), store.theme()]);
-  inner(el, '写真を共有する', `<p>${w.can ? '今週は、あと1枚共有できます。' : `今週の1枚は、もう共有しました。次は${jpDate(w.next.getTime())}（月）からです。`}共有した写真は、ログインしていない人も見られます。</p>${list.length ? `<div class="grid pick">${list.map((p, i) => `<label${p.maybe ? ' class="off"' : ''}><input type="radio" name="p" value="${p.id}"${p.maybe || !w.can ? ' disabled' : ''}${data?.id === p.id && w.can && !p.maybe ? ' checked' : ''}><img src="${src(p.thumb)}" alt="${i + 1}枚目">${p.maybe ? '<em class="m">大会かも</em>' : ''}</label>`).join('')}</div><label class="check"><input type="checkbox" id="odai-in"${w.can ? '' : ' disabled'}><span>今週のお題「${esc(t.words)}」で撮った写真</span></label><button class="main wide"${w.can ? '' : ' disabled'}>この写真を共有する</button>` : '<div class="empty"><p>先に、写真店で写真を留めてください。</p><button class="main" data-care>写真店へ</button></div>'}`);
+  inner(el, '写真を共有する', `<p>${w.can ? '今週は、あと1枚です。' : `今週は共有ずみです。次は${jpDate(w.next.getTime())}（月）から。`}<b>登録していない人にも見えます。</b>${more('share')}</p>${list.length ? `<div class="grid pick">${list.map((p, i) => `<label${p.maybe ? ' class="off"' : ''}><input type="radio" name="p" value="${p.id}"${p.maybe || !w.can ? ' disabled' : ''}${data?.id === p.id && w.can && !p.maybe ? ' checked' : ''}><img src="${src(p.thumb)}" alt="${i + 1}枚目">${p.maybe ? '<em class="m">大会かも</em>' : ''}</label>`).join('')}</div><label class="check"><input type="checkbox" id="odai-in"${w.can ? '' : ' disabled'}><span>今週のお題「${esc(t.words)}」で撮った写真</span></label><button class="main wide"${w.can ? '' : ' disabled'}>この写真を共有する</button>` : '<div class="empty"><p>先に、写真店で写真を留めてください。</p><button class="main" data-care>写真店へ</button></div>'}`);
   const c = el.querySelector('[data-care]'); if (c) { c.onclick = () => go('care'); return; }
   const b = el.querySelector('.main.wide');
   b.onclick = () => run(b, async () => {

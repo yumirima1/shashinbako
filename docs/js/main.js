@@ -1,6 +1,6 @@
 import { CONFIG, BUILDINGS, RECENT } from './config.js';
 import { ROOMS, setupRooms, addRecent } from './rooms.js';
-import { guide, isNew } from './guide.js';
+import { guide, howto, isNew } from './guide.js';
 import { warmMap } from './map.js';
 import { store } from './store.js';
 import * as recent from './recent.js';
@@ -19,13 +19,13 @@ const memo = { get(k) { try { return localStorage.getItem(k); } catch { return n
 // いつも街を出す。管理棟の設定でタイルを選んだ端末と、立体を描けない端末だけ、一覧にする
 let tiles = memo.get('shashinbako.view') === 'tiles', view = null, aim = -1;
 let spot0 = (w => CONFIG.rememberPlace && w !== null && w >= 0 && w <= 5 ? +w : 2)(memo.get('shashinbako.place'));
-// 看板の書体。届くのを待って画面が止まらないよう、後から足す
-const lettered = new Promise(ok => { const l = document.createElement('link'); l.onload = l.onerror = ok; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Zen+Antique&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap'; document.head.append(l); });
+// 看板の書体。間に合わない時は端末の書体で街を出し、後から書き直す
+let inked = false; const lettered = Promise.all(['40px "Zen Antique"', '700 40px "Zen Kaku Gothic New"'].map(f => document.fonts.load(f, '灯台'))).catch(() => {}).then(() => { inked = true; });
 const quick = matchMedia('(prefers-reduced-motion:reduce)');
 
 /* ---- 名前の並びと一覧 ---- */
 $('modes').innerHTML = BUILDINGS.map((b, i) => `<button data-i="${i}">${b.role}</button>`).join('');
-$('list').innerHTML = BUILDINGS.map((b, i) => `<button data-open="${i}" style="--c:${b.color}"><img src="img/${b.id}.jpg" alt=""><b>${b.role}</b><span>${b.line}</span></button>`).join('');
+$('list').innerHTML = BUILDINGS.map((b, i) => `<button data-open="${i}" style="--c:${b.color}"><img loading="lazy" src="img/${b.id}.webp" alt=""><b>${b.role}</b><span>${b.line}</span></button>`).join('');
 
 /* ---- 部屋 ---- */
 let opener, seq = 0;
@@ -39,7 +39,7 @@ async function go(id, page, data) {
   $('room-body').replaceChildren(box); d.scrollTop = y; d.dataset.at = id + (page || '');
 }
 // 部屋の頭に置く写真。いま撮った1枚か、用意した絵
-function hero(id, shot) { const h = $('hero'); h.replaceChildren(); $('room').classList.toggle('nohero', id === 'recent'); if (id === 'recent') return; if (!shot) { shot = new Image(); shot.src = `img/${id}.jpg`; shot.alt = ''; } h.append(shot); }
+function hero(id, shot) { const h = $('hero'); h.replaceChildren(); $('room').classList.toggle('nohero', id === 'recent'); if (id === 'recent') return; if (!shot) { shot = new Image(); shot.src = `img/${id}.webp`; shot.alt = ''; } h.append(shot); }
 async function enter(id, shot) {
   const d = $('room'); if (d.open) return;
   opener = document.activeElement; $('room-body').replaceChildren(); d.dataset.id = ''; d.dataset.at = '';
@@ -56,18 +56,23 @@ async function leave() {
 }
 $('room').addEventListener('cancel', e => { if (e.target === $('room')) { e.preventDefault(); leave(); } });
 $('room-back').onclick = leave;
+$('help').onclick = () => run(null, async () => { if (await howto() === 'guide') await showGuide(); });
 
 /* ---- データの変化を、街に映す ---- */
-let live = {};
+let live = {}, got = null;
 async function changed() {
   const [shared, contests, me, mine, odai] = await Promise.all([store.shared(), store.contests(), store.me(), recent.all(), store.theme()]);
-  const pins = me ? await store.pins() : [], cut = async p => { const b = await createImageBitmap(await load(p.thumb)), s = Math.min(b.width, b.height); return createImageBitmap(b, (b.width - s) / 2, (b.height - s) / 2, s, s, { resizeWidth: 192, resizeHeight: 192 }); };
+  got = { shared, contests, mine, odai, pins: me ? await store.pins() : [] }; await paint();
+}
+// 取ってあるデータで街を描き直す。街が後からできた時も、もう一度は聞きに行かない
+async function paint() {
+  if (!got) return; const { shared, contests, mine, odai, pins } = got, cut = async p => { const b = await createImageBitmap(await load(p.thumb)), s = Math.min(b.width, b.height); return createImageBitmap(b, (b.width - s) / 2, (b.height - s) / 2, s, s, { resizeWidth: 192, resizeHeight: 192 }); };
   live = { shared: shared.length, days: contests.filter(c => !c.over).slice(0, 3).map(c => daysLeft(c.end)), pins: view ? await Promise.all(pins.slice(0, 10).map(cut)) : [] };
   $('recent-face').innerHTML = mine[0] ? `<img src="${src(mine[0].thumb)}" alt="">` : '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 5"/></svg>';
   BUILDINGS.find(b => b.id === 'share').line = `今週のお題「${odai.words}」`; aim = -1; mark(); view?.look.town.setLive(live); wake();
 }
-function setView(v) { tiles = v; memo.set('shashinbako.view', v ? 'tiles' : 'town'); setMode(); if (!v && !view) boot().then(() => ready).then(changed); }
-setupRooms({ go, changed, setView, isTiles: () => tiles, took: () => took, guide: () => run(null, showGuide), motion: { on: tilt.moves, set: tilt.set } });
+function setView(v) { tiles = v; memo.set('shashinbako.view', v ? 'tiles' : 'town'); setMode(); if (!v && !view) boot().then(() => ready).then(paint); }
+setupRooms({ go, changed, setView, isTiles: () => tiles, took: () => took, help: at => run(null, async () => { if (await howto(at) === 'guide') await showGuide(); }), motion: { on: tilt.moves, set: tilt.set } });
 const ready = store.start().then(changed).catch(e => console.error(e));
 async function showGuide() {
   const v = await guide(!CONFIG.preview && !!await store.me());
@@ -151,14 +156,18 @@ if (CONFIG.preview) {
   box.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.k) { pickNow = { ...moment.now(), ...pickNow, [b.dataset.k]: b.dataset.v }; if (b.dataset.k === 'event' && b.dataset.v) Object.assign(pickNow, moment.EVENT_LOOK[b.dataset.v]); dress(); draw(); } else if (b.dataset.reset !== undefined) { pickNow = null; dress(); draw(); } else { box.hidden = true; $('now').setAttribute('aria-expanded', 'false'); } };
 } else { $('now').disabled = true; $('try').hidden = true; }
 
-/* ---- 動かす。見えている時だけ、止まっている時は1秒30コマ ---- */
-let took = '', up = false, last = 0, seen = 0, slow = [], dirty = true;
+/* ---- 動かす。見えている時だけ、止まっている時はコマ数を減らす ---- */
+let took = '', up = false, last = 0, touched = 0;
+for (const n of ['pointerdown', 'keydown']) addEventListener(n, () => { touched = performance.now(); }, { passive: true, capture: true });
+// 止まっている時の、次のコマまでの間（ミリ秒）。雨や花びら、行事の動きがある時は1秒30コマ、静かな街は20コマ、1分さわらない時と紙が上に出ている時は12コマ
+const rest = now => now - touched > 6e4 || document.querySelector('dialog.sheet[open]') ? 82 : view.look.kind >= 0 || view.look.now?.event ? 31 : 48;
+let seen = 0, slow = [], dirty = true;
 let dpr = Math.min(devicePixelRatio || 1, +memo.get('shashinbako.sharp') || 2);
 function wake() { dirty = true; }
 function frame(now) {
   requestAnimationFrame(frame);
   if (!view || !up || document.hidden || tiles || $('room').open && !$('room').classList.contains('leave')) { last = now; return; }
-  const frozen = quick.matches || !tilt.moves(), moving = view.moving || drag || view.rolling; if (!moving && !dirty && (frozen || now - last < 31)) return;
+  const frozen = quick.matches || !tilt.moves(), moving = view.moving || drag || view.rolling; if (!moving && !dirty && (frozen || now - last < rest(now))) return;
   const gap = now - last, dt = Math.min(.05, gap / 1000); last = now; dirty = false; view.step(frozen && !moving ? 0 : dt, !!drag && drag.far > 8); view.draw(); if (view.moving) dirty = true; place(moving);
   // 重い端末では、少しずつ絵を粗くして軽さを守る。看板の字が読める1.4倍より下げない。
   // 省電力の時は1秒30コマ（約33ミリ秒）に抑えられるだけなので、重いとは見なさない
@@ -175,21 +184,21 @@ async function boot() {
   if (view) return;
   try {
     const { View } = await import('./town/view.js'); if (tiles) return;
-    const level = memo.get('shashinbako.effects') !== null ? +memo.get('shashinbako.effects') : (navigator.deviceMemory || 8) <= 3 ? 1 : 2; const t1 = performance.now(); await wait(30); const made = new View(stage, level); const t2 = performance.now(); await wait(0); view = made;
+    const level = memo.get('shashinbako.effects') !== null ? +memo.get('shashinbako.effects') : (navigator.deviceMemory || 8) <= 3 ? 1 : 2; const t1 = performance.now(); await Promise.race([lettered, wait(500)]); await wait(30); const early = inked, made = new View(stage, level); const t2 = performance.now(); await wait(0); view = made;
     view.at = view.to = spot0; size(); mark(); dress(); await view.look.warm(); const t3 = performance.now(); view.draw(); view.draw(); up = true; const s = (a, b) => ((b - a) / 1000).toFixed(1), t4 = performance.now(); took = `${s(0, t4)}秒（読み込み${s(0, t1)}、街を組む${s(t1, t2)}、描く用意${s(t2, t3)}、最初の1枚${s(t3, t4)}）`; document.body.classList.add('ready');
     let late; stage.addEventListener('webglcontextlost', e => { e.preventDefault(); up = false; late = setInterval(() => { if (!document.hidden) location.reload(); }, 5000); });
     stage.addEventListener('webglcontextrestored', () => { clearInterval(late); view.look.again(); up = true; wake(); });
     if (tiles) return;
-    lettered.then(() => document.fonts.load('40px "Zen Antique"', '灯台写真店整理と編集アパート共有掲示板大会管理棟締切まで日')).then(() => document.fonts.load('700 40px "Zen Kaku Gothic New"', 'スポット整理と編集共有大会営業中いたします')).then(() => { view.look.town.retype(); wake(); }).catch(() => {});
+    if (!early) lettered.then(() => { view.look.town.retype(); wake(); });
   } catch (e) { console.error(e); view = null; document.body.classList.add('flat'); tiles = true; setMode(); toast('この端末では立体の街を描けないため、一覧で表示しています。'); }
 }
 // 街ができるまでの間、行き先の写真をぼかして出しておく
-function cover() { if (!tiles) $('cover').style.backgroundImage = `url("img/${BUILDINGS[spot0].id}.jpg")`; }
+function cover() { if (!tiles) $('cover').style.backgroundImage = `url("img/${BUILDINGS[spot0].id}.webp")`; }
 function setMode() { document.body.classList.toggle('listing', tiles); $('list').inert = !tiles; aim = -1; if (view) { mark(); size(); } }
 cover(); setMode(); tilt.start((x, y) => { if (view && !drag) { view.swayTo = [x, y]; } });
 setTimeout(() => { $('lean').hidden = !tilt.wantsTap(); }, 1500);
 $('lean').onclick = () => { $('lean').hidden = true; tilt.askOnce(true); };
-if (!tiles) boot().then(() => ready).then(changed); else $('cap-name').textContent = '';
+if (!tiles) boot().then(() => ready).then(paint); else $('cap-name').textContent = '';
 moment.weather().then(dress); setInterval(() => { if (!document.hidden) moment.weather().then(dress); }, 60e3);
 requestAnimationFrame(frame);
 if (!CONFIG.preview && location.hash === '#junbi') ready.then(() => enter('office'));
