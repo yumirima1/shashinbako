@@ -16,7 +16,7 @@ main{position:fixed;inset:0;height:100vh;height:100dvh;overflow:hidden;backgroun
 #stage{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;opacity:0;transition:opacity .9s}
 #stage:active{cursor:grabbing}.ready #stage{opacity:1}
 #cover{position:absolute;inset:-30px;background:#1a1d22 center/cover;filter:blur(9px) brightness(.62);transition:opacity .9s}.ready #cover,.flat #cover{opacity:0}.listing #cover{display:none}
-#warm{position:absolute;left:0;right:0;top:40%;text-align:center;color:var(--soft);transition:opacity .4s}.ready #warm,.listing #warm,.flat #warm{opacity:0}
+#warm{position:absolute;pointer-events:none;left:0;right:0;top:40%;text-align:center;color:var(--soft);transition:opacity .4s}.ready #warm,.listing #warm,.flat #warm{opacity:0}
 #finder{position:absolute;pointer-events:none;inset:calc(14px + var(--st)) 14px calc(212px + var(--sb))}
 #finder i,#focus i{position:absolute;width:22px;height:22px;border:solid rgba(255,250,240,.8);border-width:1.5px 0 0 1.5px}
 #finder i:nth-child(2),#focus i:nth-child(2){right:0;rotate:90deg}#finder i:nth-child(3),#focus i:nth-child(3){right:0;bottom:0;rotate:180deg}#finder i:nth-child(4),#focus i:nth-child(4){bottom:0;rotate:270deg}

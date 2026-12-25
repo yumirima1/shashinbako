@@ -2,10 +2,10 @@ import * as T from '../vendor/three.module.min.js';
 import { Look, PLACES } from './look.js';
 
 // ファインダー。どこを向いて、どこにピントを合わせるか。
-export const ORDER = ['spot', 'care', 'dice', 'share', 'contest', 'office'];
+export const ORDER = ['spot', 'dice', 'care', 'share', 'contest', 'office'];
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), soft = t => t * t * (3 - 2 * t);
 export class View {
-  constructor(canvas, level) { this.look = new Look(canvas, level); this.at = 2; this.to = 2; this.sway = [0, 0]; this.swayTo = [0, 0]; this.zoom = 0; this.zoomTo = 0; this.pad = [70, 230]; this.vel = 0; this.t = 0; this.ray = new T.Raycaster();
+  constructor(canvas, level) { this.look = new Look(canvas, level); this.at = 1; this.to = 1; this.sway = [0, 0]; this.swayTo = [0, 0]; this.zoom = 0; this.zoomTo = 0; this.pad = [70, 230]; this.vel = 0; this.t = 0; this.ray = new T.Raycaster();
     this.hits = ORDER.map((id, i) => { const p = PLACES[id], m = new T.Mesh(new T.BoxGeometry(...p.hit)); m.position.set(p.x, p.hit[1] / 2, p.z - (id === 'dice' || id === 'contest' ? 0 : p.hit[2] / 2 - .4)); m.updateMatrixWorld(); m.userData.i = i; return m; }); }
   size(w, h, dpr, pad) { this.w = w; this.h = h; if (pad) this.pad = pad; this.look.size(w, h, dpr); }
   pose(i) { // その物が、操作の部分に隠れずに収まる位置

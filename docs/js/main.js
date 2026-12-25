@@ -18,7 +18,7 @@ const $ = id => document.getElementById(id), all = q => [...document.querySelect
 const memo = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* 保存できない端末では覚えないだけ */ } } };
 // いつも街を出す。管理棟の設定でタイルを選んだ端末と、立体を描けない端末だけ、一覧にする
 let tiles = memo.get('shashinbako.view') === 'tiles', view = null, aim = -1;
-let spot0 = (w => CONFIG.rememberPlace && w !== null && w >= 0 && w <= 5 ? +w : 2)(memo.get('shashinbako.place'));
+let spot0 = (w => CONFIG.rememberPlace && w !== null && w >= 0 && w <= 5 ? +w : 1)(memo.get('shashinbako.place'));
 // 看板の書体。間に合わない時は端末の書体で街を出し、後から書き直す
 let inked = false; const lettered = Promise.all(['40px "Zen Antique"', '700 40px "Zen Kaku Gothic New"'].map(f => document.fonts.load(f, '灯台'))).catch(() => {}).then(() => { inked = true; });
 const quick = matchMedia('(prefers-reduced-motion:reduce)');

@@ -36,10 +36,10 @@ export function snowfall(town, PLACES) {
     k.geo('smooth', new T.CylinderGeometry(.95, 2.8, 1.17, 4).rotateY(Math.PI / 4).scale(1, 1, .84), x, 6.16, -1.6, WHITE); pile(4.02, .34, .11, x, 5.5, -.03); pile(1.4, 1.18, .12, x, 6.76, -1.6);
     k.geo('smooth', new T.TorusGeometry(.54, .07, 8, 26, Math.PI * .84).rotateZ(Math.PI * .08).scale(1, 1, 2.4), x, 6.37, -.2, WHITE); pile(3.9, .13, .06, x, 3.2, .03); for (const s of [-1.02, 0, 1.02]) pile(.88, .18, .06, x + s, 3.43, -.01); for (const s of [-.99, .99]) pile(.92, .18, .06, x + s, 1.38, -.01); pile(1.74, .15, .08, x, 2.96, .11); ice(x - 1.9, x + 1.9, 5.3, .09, 14, .2); }
   for (const r of town.roofs) r.flat ? pile(r.w, r.d, .17, r.x, r.y, r.z) : gable(r.w, r.d, r.h, r.x, r.y, r.z);
-  dome(.25, .19, 3.9, 1.17, 1.6); for (const z of [5, 1.6, 8.2]) dome(.21, .12, -13.1, .52, z); for (const x of [-6.05, 5.15, 15.9]) dome(.2, .1, x, 5.66, 2.2); pile(.56, .3, .07, -7.1, .98, 1.55);
+  dome(.25, .19, 3.9, 1.17, 1.6); for (const z of [5, 1.6, 8.2]) dome(.21, .12, -13.1, .52, z); for (const x of [-6.9, 5.15, 15.9]) dome(.2, .1, x, 5.66, 2.2); pile(.56, .3, .07, -2.4, .98, 1.55);
   // 歩道の端に寄せた雪と、建物の足もとの吹きだまり
   const bank = (a, b, z, d, h) => { for (let x = a; x < b; x += 1.7) pile(Math.min(2.6, b - x + .5), d * (.85 + rnd() * .3), h * (.75 + rnd() * .5), x + .85, .09, z + rnd() * .05); };
   bank(-12.6, 4, 2.5, .34, .11); bank(8, 20, 2.5, .34, .11); // 横断歩道の前は、あけておく
-  bank(-11.5, -8.6, .14, .32, .1); bank(-1.05, .6, .2, .32, .1); bank(2.45, 4.1, .2, .32, .1); bank(10.95, 11.9, .15, .3, .1); bank(13.75, 14.7, .15, .3, .1);
+  bank(-6.8, -3.9, .14, .32, .1); bank(-1.05, .6, .2, .32, .1); bank(2.45, 4.1, .2, .32, .1); bank(10.95, 11.9, .15, .3, .1); bank(13.75, 14.7, .15, .3, .1);
   return k.build();
 }
