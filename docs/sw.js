@@ -1,13 +1,13 @@
 // tools/sw.mjs が作る。手で直さない
-const VERSION = 'fe934c24b0c0', MAPS = 'map-b99fa1ac4a45', FILES = {
- "css/font.css": "eda4d1cac39df9d305efc7223a0ba5bffa8be3657f3f2fb36631e75c29d8bed2",
+const VERSION = '76bc189ac3d0', MAPS = 'map-b99fa1ac4a45', FILES = {
+ "css/font.css": "a6034a6be69a81b24b73bd5365f3c0c2d0a6af681688c3d6209d0cb61b43023d",
  "css/style.css": "b6410da7adbbe179d2de1bde6115b84baaeea9bc7174789985a745ed9e1855f5",
  "font/antique-1.woff2": "b5e8ae596611fb1da1b9be5171ce0188a61bc69d5309f6a356198372cf4c34f7",
- "font/antique-2.woff2": "a4ffed3860da36cdadc11b24ead45a04914aa64439bea48a9dad9aac6656d310",
+ "font/antique-2.woff2": "e08ec6f5b8bacf45c52810604632a6c0b6feb464cc350e057032dd157346938d",
  "font/kaku-500-1.woff2": "e8c64486902eae5128d4be2a8e538800e46673d69e35499e77dc185f5b22551f",
- "font/kaku-500-2.woff2": "c625e1537b77d61fbb30c602cce1ca2fbeafda834bac24f582f27e0ae9db4823",
+ "font/kaku-500-2.woff2": "61157b92de968c9dc4277623e6636cf4151c75d582aaa4125186165476073c46",
  "font/kaku-700-1.woff2": "69221799a8df8e8cc100ba3d595b93373c3a42bfc546976266009cb88a6116b0",
- "font/kaku-700-2.woff2": "6bbcd0e216fbf153596363c9c955492117143f6729171ecbf02a7f26dbb3b365",
+ "font/kaku-700-2.woff2": "4e78b3d6b1eeba7117ff1c9c7d53df526494768857a07f4592a6a43abbffddcb",
  "img/care.webp": "7e5e8c2d6b7b9fc123dbbac698529429c1950f6305382e0ba2a88f305df94816",
  "img/contest.webp": "b5bceb1864f9826a52449048fe9775dd163969acc99c3bdb6fc9176a9dbfa9d1",
  "img/dice.webp": "9685b7bb7108658a9aab0683789b314cf7f36578233f2fe8662d615049e88b4c",
