@@ -89,7 +89,7 @@ dialog{border:0;color:inherit;padding:0}dialog::backdrop{background:rgba(8,7,10,
 /* 部屋：撮った写真を頭に置き、中身は読みやすく */
 #room{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;background:var(--bg);overflow:auto;overscroll-behavior:contain;transition:opacity .3s}#room::backdrop{background:none}#room.leave{opacity:0}
 #hero{position:relative;height:clamp(150px,29vh,320px);height:clamp(150px,29dvh,320px);overflow:hidden;transition:height .62s var(--ease)}#hero canvas,#hero img{position:absolute;left:50%;top:50%;translate:-50% -50%;width:100%;height:100vh;height:100dvh;object-fit:cover}
-#hero img{height:100%}#hero::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(20,19,24,.35),transparent 35%,transparent 45%,var(--bg));transition:opacity .5s}
+#hero img{height:100%}#hero canvas{transition:top .62s var(--ease)}#hero.close canvas{top:84%}.whole #hero.close canvas{top:50%}#hero::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(20,19,24,.35),transparent 35%,transparent 45%,var(--bg));transition:opacity .5s}
 #room.whole{overflow:hidden}.whole #hero{height:100vh;height:100dvh}.whole #hero::after{opacity:0}.whole .inside,.whole #room-back{opacity:0;translate:0 40px}
 .inside,#room-back{transition:opacity .5s .12s,translate .6s .06s var(--ease)}
 .nohero #hero{display:none}.nohero .inside{margin-top:0;padding-top:calc(72px + var(--st))}

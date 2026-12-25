@@ -110,7 +110,7 @@ async function shoot(i = view ? view.to : spot0) {
     view.at = i; view.vel = 0; view.sway = [0, 0]; view.lift = BUILDINGS[i].id === 'dice' && innerHeight < 701 && innerHeight > 520 ? innerHeight * .19 : 0; // 低い画面では、サイコロを紙の上に出す
     const id = BUILDINGS[i].id;
     if (id === 'dice') { document.body.classList.add('rolling'); view.draw(); await wait(60); $('blades').classList.remove('shut'); wake(); await roll(true); return; }
-    const pic = view.shot(1400); if (view.magTo > 2) pic.style.objectPosition = '50% 33%'; await enterSoon(id, pic);
+    const pic = view.shot(1400); $('hero').classList.toggle('close', view.magTo > 2); await enterSoon(id, pic);
   } finally { busy = false; }
 }
 async function enterSoon(id, pic) { const p = enter(id, pic); await wait(50); $('blades').classList.remove('shut'); await p; }
