@@ -63,7 +63,7 @@ async function addPins(items, list) {
   toast(`${n > 1 ? n + '枚を' : ''}留めました。元の写真は、スマホから消さないでね。`);
 }
 // 10枚を超える時：「何を外す？」と聞き、編集していたらスマホに保存するかも同時に聞く
-const whichOut = (list, need) => sheet(`<h3>何を外す？${need > 1 ? `（${need}枚）` : ''}</h3><p>留められるのは${RULES.pins}枚まで。外すとここから消えます。スマホの元の写真は残ります。</p>
+const whichOut = (list, need) => sheet(`<h3>何を外す？${need > 1 ? `（${need}枚）` : ''}</h3><p>留められるのは${RULES.pins}枚まで。外すと写真店から消えます。スマホの写真アプリにある写真は残ります。</p>
   <div class="grid pick">${list.map((p, i) => `<label><input type="${need > 1 ? 'checkbox' : 'radio'}" name="out" value="${p.id}"><img src="${src(p.thumb)}" alt="${i + 1}枚目">${p.edited ? '<em>編集済み</em>' : ''}</label>`).join('')}</div>
   <label class="check keep" hidden><input type="checkbox" checked><span>編集した写真を、スマホに保存してから外す</span></label><button class="main wide" disabled>外して留める</button>`,
 (d, close) => {
@@ -89,7 +89,7 @@ async function showPin(p) {
   if (act === 'edit') return editor(p);
   if (act === 'share') return go('office', 'share', { id: p.id });
   if (act === 'out') await run(null, async () => {
-    const v = await ask('この写真を外す？', p.edited ? '編集した写真は、外すとここから消えます。先にスマホへ保存しますか？' : 'ここから消えます。スマホの元の写真はそのまま残ります。', p.edited ? [['save', 'スマホに保存して外す', 'main'], ['out', '保存せずに外す'], ['', 'やめる']] : [['out', '外す', 'main'], ['', 'やめる']]);
+    const v = await ask('この写真を外す？', p.edited ? '編集した写真は、外すとここから消えます。先にスマホへ保存しますか？' : '写真店から消えます。スマホの写真アプリにある写真と、共有した写真は残ります。', p.edited ? [['save', 'スマホに保存して外す', 'main'], ['out', '保存せずに外す'], ['', 'やめる']] : [['out', '外す', 'main'], ['', 'やめる']]);
     if (!v) return; if (v === 'save') await photo.saveToDevice(p.blob, fileName(p));
     await store.unpin(p.id); await changed();
   });
@@ -186,7 +186,7 @@ async function showShared(id) {
 /* ==== 掲示板：大会 ==== */
 async function port(el) {
   const list = await store.contests(), me = await store.me();
-  const card = c => { const n = daysLeft(c.end); return `<li class="contest${c.over ? ' over' : ''}${n <= 7 && !c.over ? ' soon' : ''}"><div class="days">${c.over ? '終了' : n === 0 ? '今日<br>まで' : `あと<b>${n}</b>日`}</div><div><h3>${esc(c.name)}</h3><p>${jpDate(c.end)}締切${c.can ? `<button class="plain" data-edit="${c.id}">直す</button>` : ''}</p>${c.theme || c.tags.length ? `<p class="tags">${c.theme ? `<b>「${esc(c.theme)}」</b>` : ''}${c.tags.map(t => `<span>${esc(t)}</span>`).join('')}</p>` : ''}</div>
+  const card = c => { const n = daysLeft(c.end); return `<li class="contest${c.over ? ' over' : ''}${n <= 7 && !c.over ? ' soon' : ''}"><div class="days">${c.over ? '終了' : n === 0 ? '今日<br>まで' : `あと<b>${n}</b>日`}</div><div><h3>${esc(c.name)}</h3><p>${jpDate(c.end)}締切${c.can ? `<button class="plain" data-edit="${c.id}">直す</button>` : ''}</p>${c.theme || c.tags.length ? `<p class="tags">${c.theme ? `<b>${esc(c.theme)}</b>` : ''}${c.tags.map(t => `<span>${esc(t)}</span>`).join('')}</p>` : ''}</div>
     <div class="acts">${link(c.url, '公式ページ')}${c.over ? '' : `<button class="sub" data-cal="${c.id}">${icon.cal}カレンダー</button>`}${me ? `<button class="sub" data-stamp="${c.id}" aria-pressed="${!!c.stamp}">${c.stamp ? '応募済み' : '応募した'}</button>` : ''}</div>${c.stamp ? `<div class="stamp" aria-hidden="true">応募<br>した！</div>` : ''}</li>`; };
   const now = list.filter(c => !c.over), over = list.filter(c => c.over);
   el.innerHTML = `<div class="bar"><p class="count">これからの大会 <b>${now.length}</b></p><button class="main" data-add>${icon.plus}大会を登録する</button></div><ul class="cards">${now.map(card).join('') || '<li class="empty">いま登録されている大会はありません。</li>'}</ul>${over.length ? `<h3 class="sep">終わった大会</h3><ul class="cards">${over.map(card).join('')}</ul>` : ''}<p class="hint">応募のしかたや決まりは、必ず公式ページで確かめてください。</p>`;
@@ -298,7 +298,7 @@ export async function addRecent(files) {
 async function recentView(el) {
   const list = await recent.all();
   el.innerHTML = `<div class="bar"><p class="count"><b>${list.length}</b>枚</p><div class="row">${list.length > 1 ? '<button class="sub" data-many>まとめて留める</button>' : ''}<label class="sub file">カメラ<input type="file" accept="image/*" capture="environment"></label></div></div><label class="main wide file pickall">${icon.plus}スマホの写真から選ぶ（${RULES.atOnce}枚まで）<input type="file" accept="image/*" multiple></label>    ${list.length ? `<div class="three">${list.map((p, i) => `<button data-id="${p.id}"><img loading="lazy" src="${src(p.thumb)}" alt="${jpDate(p.at)}の写真 ${i + 1}枚目">${p.edited ? '<em>編集済み</em>' : ''}</button>`).join('')}</div>` : '<div class="empty"><p>まだ写真がありません。</p></div>'}
-    <p class="hint">この端末の中だけに置きます。ここのカメラで撮った写真は、開いて「保存」するとスマホにも残ります。${more('photo')}</p>`;
+    <p class="hint">この端末の中だけに置きます。ここのカメラで撮った写真は、開いて「保存」を押すまで、写真アプリに入りません。${more('photo')}</p>`;
   $$(el, 'input').forEach(i => { i.onchange = () => run(null, async () => { const f = [...i.files]; if (!f.length) return; try { await addRecent(f); } finally { i.value = ''; } await changed(); await go('recent'); }); });
   // まとめて留める：押した順に選び、下のボタンで留める
   let pick = null; const cells = $$(el, '[data-id]'), bar = document.createElement('div'); bar.className = 'picking'; bar.hidden = true; bar.innerHTML = '<button class="sub">やめる</button><button class="main"></button>'; el.append(bar);
@@ -323,7 +323,7 @@ async function showRecent(p) {
     if (!await store.me()) return go('office', 'login', { room: 'recent' });
     await run(null, async () => { await addPins([p], await store.pins()); });
   }
-  if (act === 'out' && await ask('この写真を消す？', 'ここから消えます。スマホに保存した写真は、そのまま残ります。', [['y', '消す', 'main'], ['', 'やめる']])) { await run(null, () => recent.drop(p.id)); await changed(); go('recent'); }
+  if (act === 'out' && await ask('この写真を消す？', '「最近撮ったもの」から消えます。スマホに保存した写真と、留めた写真は残ります。', [['y', '消す', 'main'], ['', 'やめる']])) { await run(null, () => recent.drop(p.id)); await changed(); go('recent'); }
 }
 
 /* ==== 管理棟 ==== */
@@ -366,7 +366,7 @@ function login(el, next, mode = 'join') {
   if (!CONFIG.preview && location.hash === '#junbi') T.setup = '準備';
   el.dataset.title = { join: '登録する', back: 'ログイン', renew: '合言葉の再設定', setup: '準備' }[mode];
   el.innerHTML = `<div class="narrow"><div class="tabs">${Object.entries(T).map(([k, n]) => `<button data-m="${k}" aria-pressed="${k === mode}">${n}</button>`).join('')}</div>${demo}<form>
-    ${{ join: field('club', '部の合言葉', clubField) + field('nick', 'ニックネーム', 'maxlength="12" autocomplete="username" required', NICK) + field('pass', '自分の合言葉', newPass, `${RULES.passMin}文字以上。機種変更で使うので、忘れないように`),
+    ${{ join: field('club', '部の合言葉', clubField) + field('nick', 'ニックネーム', 'maxlength="12" autocomplete="username" required', NICK) + field('pass', '自分の合言葉', newPass, `${RULES.passMin}文字以上。次にログインする時に使うので、忘れないように`),
     back: field('nick', 'ニックネーム', 'maxlength="12" autocomplete="username" required') + field('pass', '自分の合言葉', 'type="password" autocomplete="current-password" required', '忘れた時は、係に「再設定」を頼んでください'),
     renew: '<p>先に、係に「再設定」を頼んでください。</p>' + field('club', '部の合言葉', clubField) + field('nick', 'ニックネーム', 'maxlength="12" autocomplete="username" required') + field('pass', '新しい自分の合言葉', newPass, `${RULES.passMin}文字以上`),
     setup: '<p>写真箱を最初に開く時だけ使います。ここで登録した人が、最初の係になります。</p>' + field('key', '準備の鍵', 'type="password" autocomplete="off" required') + field('club', 'これから使う部の合言葉', newClub, `${RULES.passMin}文字以上`) + field('nick', 'ニックネーム', 'maxlength="12" autocomplete="username" required') + field('pass', '自分の合言葉', newPass, `${RULES.passMin}文字以上`) }[mode]}
@@ -380,7 +380,7 @@ function login(el, next, mode = 'join') {
 }
 async function drawers(el, me) {
   const n = me.staff ? (await store.reports()).length : 0;
-  const D = [['share', '写真を共有する', '留めた10枚から、週に1枚'], ['addspot', 'スポットを登録する', '良かった場所を残す'], ['addcontest', '大会を登録する', '締切とリンクを残す'], ['me', '自分の登録', 'ニックネームと合言葉']];
+  const D = [['share', '写真を共有する', '写真店に留めた写真から、週に1枚'], ['addspot', 'スポットを登録する', '良かった場所を残す'], ['addcontest', '大会を登録する', '締切とリンクを残す'], ['me', '自分の登録', 'ニックネームと合言葉']];
   if (me.staff) D.push(['staff', '係の画面', n ? `気になる写真の知らせが${n}件` : '部員、合言葉、控え']);
   el.innerHTML = `<p class="hello">${esc(me.nick)}さんのメニュー</p><div class="tansu">${D.map(([v, t, s]) => `<button data-v="${v}"${v === 'staff' ? ` class="wide${n ? ' new' : ''}"` : ''}><b>${t}</b><span>${s}</span><i></i></button>`).join('')}</div>`;
   $$(el, '[data-v]').forEach(b => { b.onclick = () => go('office', b.dataset.v); });
@@ -409,12 +409,12 @@ async function spotForm(el, me, s) {
   if (s) el.querySelector('[data-rm]').onclick = () => run(null, async () => { if (await ask('このスポットを消す？', s.name, [['y', '消す', 'main'], ['', 'やめる']])) { await store.delSpot(s.id); await changed(); go('spot'); } });
 }
 async function contestForm(el, me, c) {
-  inner(el, c ? '大会を直す' : '大会を登録する', `<form class="narrow"><p>大会の公式ページを見て、書き写してください。説明文や画像は、コピーしないでください。</p>${field('name', '大会の名前', `maxlength="60" required value="${esc(c?.name)}"`)}${field('end', '締切', `type="date" required value="${esc(c?.end)}"`)}${field('theme', 'テーマ', `maxlength="60" value="${esc(c?.theme)}"`)}${field('url', '公式ページのリンク', `type="url" inputmode="url" placeholder="https://" required value="${esc(c?.url)}"`)}<h4>タグ</h4>${chips(TAGS, c?.tags || [], 'タグ')}<button class="main wide">${c ? '直す' : '登録する'}</button>${c ? '<button type="button" class="plain" data-rm>この大会を消す</button>' : ''}</form>`);
+  inner(el, c ? '大会を直す' : '大会を登録する', `<form class="narrow"><p>大会の公式ページを見て、書き写してください。説明文や画像は、コピーしないでください。</p>${field('name', '大会の名前', `maxlength="60" required value="${esc(c?.name)}"`)}${field('end', '締切', `type="date" required value="${esc(c?.end)}"`)}${field('theme', 'テーマや、応募の条件', `maxlength="60" value="${esc(c?.theme)}"`)}${field('url', '公式ページのリンク', `type="url" inputmode="url" placeholder="https://" required value="${esc(c?.url)}"`)}<h4>タグ</h4>${chips(TAGS, c?.tags || [], 'タグ')}<button class="main wide">${c ? '直す' : '登録する'}</button>${c ? '<button type="button" class="plain" data-rm>この大会を消す</button>' : ''}</form>`);
   form(el, async () => { await store.saveContest({ id: c?.id, name: val(el, 'name'), end: val(el, 'end'), theme: val(el, 'theme'), url: val(el, 'url'), tags: picked(el) }); await changed(); await go('contest'); toast(c ? '直しました。' : '登録しました。'); });
   if (c) el.querySelector('[data-rm]').onclick = () => run(null, async () => { if (await ask('この大会を消す？', c.name, [['y', '消す', 'main'], ['', 'やめる']])) { await store.delContest(c.id); await changed(); go('contest'); } });
 }
 async function myself(el, me) {
-  inner(el, '自分の登録', `<div class="narrow"><form id="f1">${field('nick', 'ニックネーム', `maxlength="12" required value="${esc(me.nick)}"`, NICK)}<button class="main">変える</button></form><form id="f2"><h4>自分の合言葉を変える</h4>${field('old', 'いまの合言葉', 'type="password" autocomplete="current-password" required')}${field('pass', '新しい合言葉', newPass, `${RULES.passMin}文字以上`)}<button class="main">変える</button></form><button class="sub" data-out>この端末からログアウトする</button><section><h4>写真箱をやめる</h4><p>卒業や退部の時に使います。留めた写真は消えます。共有した写真は、残すか消すかを選べます。</p><button class="sub" data-leave>やめる手続きへ</button></section></div>`);
+  inner(el, '自分の登録', `<div class="narrow"><form id="f1">${field('nick', 'ニックネーム', `maxlength="12" required value="${esc(me.nick)}"`, NICK)}<button class="main">変える</button></form><form id="f2"><h4>自分の合言葉を変える</h4>${field('old', 'いまの合言葉', 'type="password" autocomplete="current-password" required')}${field('pass', '新しい合言葉', newPass, `${RULES.passMin}文字以上。変えると、ほかの端末はログアウトします`)}<button class="main">変える</button></form><button class="sub" data-out>この端末からログアウトする</button><section><h4>写真箱をやめる</h4><p>卒業や退部の時に使います。留めた写真は消えます。共有した写真は、残すか消すかを選べます。</p><button class="sub" data-leave>やめる手続きへ</button></section></div>`);
   el.querySelector('[data-leave]').onclick = () => run(null, async () => {
     const v = await ask('写真箱をやめる？', 'やめると、この登録では入れなくなります。戻る時は、係の人に頼んでください。', [['keep', '共有した写真は残してやめる'], ['delete', '共有した写真も消してやめる'], ['', 'やめない', 'main']]);
     if (v) { await store.leave(v); await changed(); go('office'); toast('ありがとうございました。'); }
@@ -428,7 +428,7 @@ async function staffRoom(el, me) {
   const [ms, rs, lg] = [await store.members(), await store.reports(), await store.log()];
   inner(el, '係の画面', `<section><h4>気になる写真の知らせ</h4>${rs.length ? `<ul class="cards">${rs.map(r => `<li class="rep"><img src="${src(r.photo.thumb)}" alt="知らせのあった写真"><div><p><b>${esc(r.why)}</b></p><p>${esc(r.photo.nick)}さんの写真　${jpDate(r.at)}</p><div class="row wrap"><button class="main" data-kill="${r.photo.id}">写真を消す</button><button class="sub" data-done="${r.id}">問題なし</button></div></div></li>`).join('')}</ul>` : '<p class="hint">いまは知らせがありません。</p>'}</section>
     <section><h4>部員</h4><ul class="lines mem">${ms.map(m => `<li><b>${esc(m.nick)}</b><span>${[m.staff && '係', !m.active && '利用停止中', m.reset && '再設定待ち'].filter(Boolean).join('・')}</span><button class="sub" data-mem="${m.id}">変える</button></li>`).join('')}</ul></section>
-    <section class="narrow"><h4>部の合言葉を変える</h4><form id="fc">${field('club', '新しい部の合言葉', newClub, '年度替わりや、外に漏れた時に変えます。もう登録した部員には影響しません。')}<button class="main">変える</button></form></section>
+    <section class="narrow"><h4>部の合言葉を変える</h4><form id="fc">${field('club', '新しい部の合言葉', newClub, '部員に配る言葉と、同じ文字にしてください。年度替わりや、外に漏れた時に変えます。もう登録した部員には影響しません。')}<button class="main">変える</button></form></section>
     <section class="narrow"><h4>控えをダウンロード</h4><p>記録と共有写真を、暗号化した1つのファイルにします。留めた写真は入りません。</p><form id="fb">${field('key', '控えの鍵', 'type="password" autocomplete="off" minlength="12" required', '12文字以上。忘れると、誰にも開けません。控えとは別の場所に書いておいてください。')}<button class="main">控えをダウンロード</button></form></section>
     <section><h4>操作の記録</h4><ul class="log">${lg.map(l => `<li><span>${jpDate(l.at).slice(5)} ${clock(l.at)}</span>${esc(l.nick)}　${esc(l.what)}</li>`).join('')}</ul></section>`);
   const re = () => go('office', 'staff');
@@ -436,7 +436,7 @@ async function staffRoom(el, me) {
   $$(el, '[data-done]').forEach(b => { b.onclick = () => run(b, async () => { await store.closeReport(b.dataset.done); re(); }); });
   $$(el, '[data-mem]').forEach(b => { b.onclick = () => run(b, async () => {
     const m = ms.find(x => x.id === b.dataset.mem);
-    const v = await ask(`${m.nick}さん`, '合言葉の再設定は、本人から頼まれた時だけ付けてください。', [['reset', '合言葉の「再設定」の印を付ける'], ['staff', m.staff ? '係から外す' : '係にする'], ['active', m.active ? '利用を止める' : '利用を再開する'], ['', 'やめる']]);
+    const v = await ask(`${m.nick}さん`, '「再設定」は、本人から頼まれた時だけ付けてください。付けると、その人はログアウトし、管理棟の「再設定」で新しい合言葉を決めるまで入れません。', [['reset', '合言葉の「再設定」の印を付ける'], ['staff', m.staff ? '係から外す' : '係にする'], ['active', m.active ? '利用を止める' : '利用を再開する'], ['', 'やめる']]);
     if (!v) return; await store.setMember(m.id, { [v]: v === 'reset' ? true : !m[v] }); await changed(); await (await store.me())?.staff ? re() : go('office');
   }); });
   el.querySelector('#fc').onsubmit = e => { e.preventDefault(); run(e.submitter, async () => { await store.setClub(val(el, 'club').trim()); await re(); toast('部の合言葉を変えました。'); }); };

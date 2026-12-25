@@ -7,7 +7,7 @@ export const CONFIG = {
   seasonOfMonth: { 1: 'fuyu', 2: 'fuyu', 3: 'haru', 4: 'haru', 5: 'haru', 6: 'natsu', 7: 'natsu', 8: 'natsu', 9: 'aki', 10: 'aki', 11: 'aki', 12: 'fuyu' },
   // 見本版。データをこの端末の中だけに置き、見本の写真や大会を入れておく
   preview: false,
-  // 「止まって振ってね」と出す
+  // 「立ち止まって使ってね」と出す
   diceSafetyNote: true,
   // 前回の場所から始める
   rememberPlace: true,
@@ -27,6 +27,6 @@ export const BUILDINGS = [
   { id: 'dice', name: 'サイコロ', role: 'サイコロ', color: '#e9dcc0', line: '次に曲がる方向と、お題を決める' },
   { id: 'share', name: 'アパート', role: '共有', color: '#edbd6c', line: 'みんなの写真を見る、週に1枚載せる' },
   { id: 'contest', name: '掲示板', role: '大会', color: '#b9c08a', line: '大会の締切を見る、登録する' },
-  { id: 'office', name: '管理棟', role: '管理棟', color: '#9db8ac', line: 'ログインが必要なことは、ここから' },
+  { id: 'office', name: '管理棟', role: '管理棟', color: '#9db8ac', line: '登録とログイン、この端末の設定' },
 ];
 export const RECENT = { id: 'recent', name: '最近撮ったもの', role: '最近撮ったもの', color: '#d8cdb8' };
