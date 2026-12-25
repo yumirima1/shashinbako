@@ -1,13 +1,13 @@
 // tools/sw.mjs が作る。手で直さない
-const VERSION = '67ba40093f32', MAPS = 'map-b99fa1ac4a45', FILES = {
- "css/font.css": "a0f8c84acb8791f39b1f69e342c7d46022ffa2ff9705e8c549233e990d0ff785",
+const VERSION = 'b23e9f293b0c', MAPS = 'map-b99fa1ac4a45', FILES = {
+ "css/font.css": "7cb3a41738fb708a073facd32a85902cc3d8133e37c2f60b542c0c1c0c12bb72",
  "css/style.css": "7876c34dbbc5bee8a90bce694f0a793c920e4bd2e771e0c0b6c2ce7997ac09bf",
  "font/antique-1.woff2": "d1d5609380ad2037926cb3cd3c860d06d621fc444288b1598a1e55df596ef17b",
- "font/antique-2.woff2": "0bf780e37401eeb9b9cedf9c60e3e9faf4793f8520119619be0c2c9af3bbd130",
+ "font/antique-2.woff2": "1900290e77fd411729a7a4ce8ebcb7812ead323eef76fa7b353ae47570f73d66",
  "font/kaku-500-1.woff2": "d35990318a208878e930d1e8c963765a268dfbb421736530d90abac06ff568e6",
- "font/kaku-500-2.woff2": "b5dd7a24165a1a51173e061d5dc674382a8df58007ad4dde9869070fa7e8ef4a",
+ "font/kaku-500-2.woff2": "dbeea310a3fd1cba663ab437b82835571b797efebb66d6e52abb85641e23ae01",
  "font/kaku-700-1.woff2": "359d9ffb7f77f3c50c6ae5ac0d03c2dd2a0fba36a8278232bb8b24dd1e9c50e6",
- "font/kaku-700-2.woff2": "6a6c3582022a1fa2fb680e7fb716688e8a29d47ce1f792399a90a830ff73e7cd",
+ "font/kaku-700-2.woff2": "92b9e2c878e3c2a973f70faa7f73052db6d0945ee88b23c3886d82cf87710867",
  "img/care.webp": "def420f44356f9cf58820d107b2f95ae523196277694408bebba646b80f97440",
  "img/contest.webp": "b5bceb1864f9826a52449048fe9775dd163969acc99c3bdb6fc9176a9dbfa9d1",
  "img/dice.webp": "30382f9b59edd7c2e35b7bc23697b0f8e0acee95f96ff016f686004370ea1418",
@@ -25,7 +25,7 @@ const VERSION = '67ba40093f32', MAPS = 'map-b99fa1ac4a45', FILES = {
  "js/exhibition.js": "86f76d9ccb47ada64de6146f6c9f8b480299fee8c0f9e23882af03dde70738cb",
  "js/guide.js": "43770c134f5a9d1996c9393744e71de1782ed6e5a3060f0e945944b346008d3f",
  "js/main.js": "8aead5ff832c1997dc61eaa5e71a8e69d47e2265dc34a67eb878137269213c02",
- "js/map.js": "6700136f78615ef81c0866c020aa51b29dc506904f50703be48ef672f786a8bc",
+ "js/map.js": "80644e90fc79f5adcae1f762fe0bd1618e41d7f15df9dfdfc3475405f56a7a5a",
  "js/moment.js": "679a86d83fcb9473cc40465a8edcfc55a49c737c405f607be112e6b3822e3c5d",
  "js/photo.js": "2e98273356b7c785310d054ec28e37e7930caa7a569f2794dafdbd55a27c652d",
  "js/recent.js": "d2d398b3ab3f332d432b83cf742a8874158bd8c93e668a5d4fdcd6bbc841ef4f",

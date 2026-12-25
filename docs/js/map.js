@@ -87,8 +87,13 @@ export function drawMap(host, spots, { onpick, onspot, onlocate, at } = {}) {
     drawn = { ...cam }; g.style.transform = ''; pins();
   }
   function group() { // 近すぎるスポットは、数字の丸にまとめる。さわると、分かれる所まで近づく
-    const z = Math.round(cam.z * 2) / 2, cell = 38 / scale(z), l = [];
-    for (const s of spots) { const x = toX(s.lon), y = toY(s.lat), e = z < 16 && s !== on && l.find(e => e.l[0] !== on && Math.hypot(e.x - x, e.y - y) < cell); e ? e.l.push(s) : l.push({ x, y, l: [s] }); }
+    const z = Math.round(cam.z * 2) / 2, cell = 38 / scale(z), l = [], box = new Map(); // box: 升目ごとの丸。となりの升だけを見るので、数が増えても軽い
+    for (const s of spots) {
+      const x = toX(s.lon), y = toY(s.lat), cx = Math.floor(x / cell), cy = Math.floor(y / cell); let e = null;
+      if (z < 16 && s !== on) for (let i = cx - 1; i <= cx + 1; i++) for (let j = cy - 1; j <= cy + 1; j++) for (const o of box.get(i + ',' + j) || []) if ((!e || o.n < e.n) && Math.hypot(o.x - x, o.y - y) < cell) e = o;
+      if (e) { e.l.push(s); continue; } e = { x, y, l: [s], n: l.length }; l.push(e); if (s === on) continue;
+      const k = cx + ',' + cy; box.has(k) ? box.get(k).push(e) : box.set(k, [e]);
+    }
     groups = l; groups.z = z;
   }
   function pins() { // スポットと現在地。動かす間も、毎回描き直す
