@@ -82,7 +82,9 @@ if (isNew() && location.hash !== '#junbi') ready.then(async () => { if (CONFIG.p
 ready.then(() => setTimeout(warmMap, 4000)); // 灯台を開く前に、地図の全体を取っておく
 
 /* ---- ファインダー ---- */
-const reach = () => { const d = $('deck').getBoundingClientRect(), wide = innerHeight < 520; return wide ? [44, 16, innerWidth - d.left] : [innerHeight < 701 ? 46 : 66, innerHeight - d.top + (innerHeight < 701 ? -4 : 6), 0]; };
+const reach = () => { const f = $('finder').getBoundingClientRect(), wide = innerHeight < 521; return wide ? [44, 30, innerWidth - f.right] : [f.top + 38, innerHeight - f.bottom + 44, 0]; }; // 写る範囲から、上の説明と下の倍率の分を引く
+function magnify(z, now) { if (!view) return; view.magTo = Math.max(.5, Math.min(3, z)); if (now || quick.matches) view.mag = view.magTo; const n = view.magTo < .75 ? .5 : view.magTo < 1.5 ? 1 : 2; all('#zoom button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.z === n)); wake(); }
+$('zoom').onclick = e => { const b = e.target.closest('[data-z]'); if (b) magnify(+b.dataset.z); };
 function look(i, now) { // その物の方を向く
   if (!view) { spot0 = Math.max(0, Math.min(5, i)); cover(); mark(); return; }
   view.to = Math.max(0, Math.min(5, i)); if (now || quick.matches) { view.at = view.to; view.vel = 0; } mark(); memo.set('shashinbako.place', view.to); wake();
@@ -102,8 +104,8 @@ async function shoot(i = view ? view.to : spot0) {
     const ask = tilt.askOnce(); // 許可を聞く窓は、指で押した直後でないと開けない
     if (i !== view.to) { look(i); for (let n = 0; n < 60 && Math.abs(view.at - i) > .04; n++) await wait(33); }
     await ask;
-    $('blades').classList.add('shut'); await wait(110);
-    view.zoom = view.zoomTo = 1; view.at = i; view.vel = 0; view.sway = [0, 0];
+    $('blades').classList.add('shut'); await wait(110); magnify(1, true);
+    view.zoom = view.zoomTo = 1; view.at = i; view.vel = 0; view.sway = [0, 0]; view.lift = BUILDINGS[i].id === 'dice' && innerHeight < 701 && innerHeight > 520 ? innerHeight * .19 : 0; // 低い画面では、サイコロを紙の上に出す
     const id = BUILDINGS[i].id;
     if (id === 'dice') { document.body.classList.add('rolling'); view.draw(); await wait(60); $('blades').classList.remove('shut'); wake(); await roll(true); return; }
     const pic = view.shot(1400); await enterSoon(id, pic);
@@ -125,17 +127,22 @@ $('recent').onclick = () => enter('recent');
 $('camera').onchange = e => { const i = e.target, f = [...i.files]; if (f.length) run(null, async () => { try { await addRecent(f); } finally { i.value = ''; } await changed(); await enter('recent'); }); };
 
 // 指で左右に見わたす。物をさわると、それを撮る
-let drag = null;
+let drag = null, pinch = null;
 const stage = $('stage');
-stage.addEventListener('pointerdown', e => { if (!view || busy || drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, at: view.at, t: performance.now(), far: 0, lx: e.clientX, v: 0 }; stage.setPointerCapture(e.pointerId); wake(); });
+stage.addEventListener('pointerdown', e => { if (!view || busy) return; if (drag) { if (e.pointerType === 'touch' && !pinch) { pinch = { id: e.pointerId, x: e.clientX, y: e.clientY, mag: view.mag }; pinch.from = Math.hypot(drag.lx - pinch.x, drag.y - pinch.y) || 1; drag.far = 99; drag.v = 0; drag.py = drag.y; } return; } drag = { id: e.pointerId, x: e.clientX, y: e.clientY, at: view.at, t: performance.now(), far: 0, lx: e.clientX, v: 0 }; stage.setPointerCapture(e.pointerId); wake(); });
 stage.addEventListener('pointermove', e => {
   if (!view) return;
   if (!drag) { if (e.pointerType === 'mouse' && tilt.moves()) { view.swayTo = [e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1]; wake(); } return; }
+  if (pinch) { // 2本の指で広げると、近づく
+    if (e.pointerId === pinch.id) { pinch.x = e.clientX; pinch.y = e.clientY; } else if (e.pointerId === drag.id) { drag.lx = e.clientX; drag.py = e.clientY; } else return;
+    magnify(pinch.mag * Math.hypot(drag.lx - pinch.x, drag.py - pinch.y) / pinch.from, true); return;
+  }
   if (e.pointerId !== drag.id) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.far = Math.max(drag.far, Math.hypot(dx, dy)); drag.v = drag.v * .6 + (e.clientX - drag.lx) * .4; drag.lx = e.clientX;
   if (drag.far > 8) { const n = drag.at - dx / Math.min(innerWidth, 620) * 1.05; view.at = n < 0 ? n * .3 : n > 5 ? 5 + (n - 5) * .3 : n; view.to = Math.max(0, Math.min(5, Math.round(view.at))); mark(); if (tilt.moves() && !tilt.usesTilt()) view.swayTo = [Math.max(-1, Math.min(1, -dx / 260)), Math.max(-1, Math.min(1, dy / 260))]; }
 });
 const lift = e => {
+  if (pinch && drag && (e.pointerId === pinch.id || e.pointerId === drag.id)) { pinch = null; drag = null; look(view.to); return; }
   if (!drag || e.pointerId !== drag.id) return; const g = drag; drag = null; if (!tilt.usesTilt() && e.pointerType !== 'mouse') view.swayTo = [0, 0];
   if (g.far <= 8 && e.type === 'pointerup') { const r = stage.getBoundingClientRect(), i = view.hit(e.clientX - r.x, e.clientY - r.y); if (i >= 0) shoot(i); return; }
   const flick = Math.abs(g.v) > 5 ? -Math.sign(g.v) : 0, base = Math.round(g.at); view.vel = -g.v / innerWidth * 30;
@@ -175,7 +182,7 @@ function frame(now) {
 }
 function place(moving) { // ピントの枠
   const f = $('focus'), i = view.to, on = Math.abs(view.at - i) < .06 && view.zoomTo === 0 && view.zoom < .1 && !busy; f.classList.toggle('on', on); if (!on) return;
-  const r = view.frame(i), W = innerWidth, x0 = Math.max(16, r[0]), y0 = Math.max(60, r[1]), x1 = Math.min(W - 16, r[2]), y1 = Math.min(innerHeight - view.pad[1] - 4, r[3]); f.style.transform = `translate(${x0.toFixed(1)}px,${y0.toFixed(1)}px)`; f.style.width = x1 - x0 + 'px'; f.style.height = y1 - y0 + 'px'; void moving;
+  const [cx, cy, wide] = view.spot(i), s = Math.max(72, Math.min(132, wide * .5)), x = cx - s / 2, y = cy - s / 2; f.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; f.style.width = f.style.height = s + 'px'; void moving;
 }
 function size() { if (!view || !stage.clientWidth) return; const w = stage.clientWidth, h = stage.clientHeight, most = Math.sqrt(2.1e6 / (w * h)); view.size(w, h, Math.min(dpr, most), reach()); wake(); }
 new ResizeObserver(size).observe(stage);
