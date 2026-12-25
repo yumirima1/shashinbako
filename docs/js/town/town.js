@@ -101,13 +101,13 @@ export class Town {
     const g = this.put(k, p.x, 0, p.z);
     sign(g, signTex(512, 192, '#22424a', '#f2e8d2', [['灯台', 82, .5, .4], ['スポット', 38, .5, .78, 'sans']]), 1.24, .46, 1.62, 1.54, 1.12, { glow: .25 });
     this.lens = new T.Group(); this.lens.position.set(0, 6.36, 0); g.add(this.lens);
-    const core = new Kit(); core.cyl('bulb', .16, .16, .46, 0, -.23, 0, '#ffe2a6', 12); core.cyl('brass', .24, .3, .1, 0, -.42, 0, '#a88446', 14); this.lens.add(core.build(false));
+    const core = new Kit(); core.geo('bulb', new T.SphereGeometry(.25, 24, 16).scale(1, 1.12, 1), 0, 0, 0, '#ffe2a6'); for (const [y, r] of [[-.16, .213], [0, .256], [.16, .213]]) core.geo('brass', new T.TorusGeometry(r, .011, 6, 28).rotateX(Math.PI / 2), 0, y, 0, '#c9a050'); core.cyl('brass', .1, .16, .08, 0, .26, 0, '#a88446', 14); core.cyl('brass', .24, .3, .1, 0, -.42, 0, '#a88446', 14); this.lens.add(core.build(false));
     this.beamMat = new T.ShaderMaterial({ uniforms: { p: { value: 0 } }, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending,
       vertexShader: 'varying float r,side; varying vec3 n,v; void main(){ r=uv.y; n=normalize(normalMatrix*normal); vec4 q=modelViewMatrix*vec4(position,1.); v=normalize(-q.xyz); vec3 ax=normalize((modelViewMatrix*vec4(1.,0.,0.,0.)).xyz); side=1.-smoothstep(.55,.85,abs(ax.z)); gl_Position=projectionMatrix*q; }',
       fragmentShader: 'uniform float p; varying float r,side; varying vec3 n,v; void main(){ float e=pow(min(1.,abs(dot(normalize(n+1e-5),normalize(v)))+1e-4),1.6), k=clamp((r-.12)/.88,0.,1.); float a=e*k*k*p*clamp(side,0.,1.); gl_FragColor=vec4(vec3(1.,.9,.58)*a,a); }' });
     // 光の筋は先へ行くほど消え、こちらを向く間は出さない（筋の先の丸い口が輪に見えるため）
     for (const s of [1, -1]) { const c = new T.Mesh(new T.CylinderGeometry(.12, 1.5, 15, 28, 1, true).rotateZ(s * Math.PI / 2).translate(s * 7.6, 0, 0), this.beamMat); c.layers.set(1); this.lens.add(c); }
-    this.glow(0, 6.36, 0, 2.9, '#fff2b4', g, 1);
+    this.lensGlow = this.glow(0, 6.36, 0, 2.9, '#fff2b4', g, 1);
     const b = new Kit(); // 小舟
     b.geo('wood', new T.SphereGeometry(1, 20, 8, 0, 6.3, 1.57, 1.57).scale(1.15, .42, .42), 0, .3, 0, '#5e7f86'); b.box('wood', 1.9, .05, .56, 0, .24, 0, '#8d6a4a'); b.box('wood', .5, .42, .42, -.3, .28, 0, '#e8dfcd'); b.box('wood', .62, .05, .52, -.3, .7, 0, '#8d3a2c'); b.cyl('wood', .02, .03, 1.1, .3, .28, 0, '#4a382c', 6);
     this.boat = this.put(b, p.x + 1.9, -.92, 3.4, .5);
@@ -119,12 +119,12 @@ export class Town {
     k.box('brick', .34, 2.5, 1, -2.18, .1, -.5, br); k.box('brick', .5, 2.5, 1, .74, .1, -.5, br); k.box('brick', .36, 2.5, 1, 2.17, .1, -.5, br);
     k.box('brick', 4.7, 2.75, 1, 0, 2.5, -.5, br); k.box('wood', 2.5, .52, .5, -.76, .1, -.27, gr); for (let i = 0; i < 4; i++) k.box('wood', .5, .34, .03, -1.69 + i * .62, .19, -.01, '#335a50');
     // ショーウィンドウの中：奥の壁、棚、古いカメラ
-    k.box('plaster', 2.5, 1.9, .06, -.76, .6, -.96, '#d9b98c'); k.box('wood', 2.5, .05, .8, -.76, .62, -.55, '#7a5638');
+    k.box('smooth', 2.5, 1.9, .06, -.76, .6, -.96, '#c9a678', { b: 0 }); k.box('wood', 2.5, .05, .8, -.76, .62, -.55, '#7a5638');
     for (const [x, s, c] of [[-1.72, 1, '#2b2a2d'], [-1.2, .8, '#6b4a34'], [-.66, 1.1, '#5a564f'], [-.1, .85, '#47545a'], [.28, .7, '#2b2a2d']]) { k.box('smooth', .3 * s, .2 * s, .14 * s, x, .67, -.42, c); k.box('smooth', .12 * s, .06 * s, .1 * s, x, .67 + .2 * s, -.42, '#8f8a82'); k.cyl('brass', .07 * s, .08 * s, .14 * s, x, .67 + .03 * s, -.3, '#9a958c', 14, [Math.PI / 2, 0, 0]); }
     // まん中の1台は、10倍で寄っても見られるように細かく作る
     k.in(-.66, .67, -.42, 0, q => {
       q.box('smooth', .334, .115, .158, 0, .035, 0, '#b06a42', { b: 0 }); q.box('smooth', .338, .02, .16, 0, .152, 0, '#e8e2d4', { b: 0 }); for (const y of [.03, .22]) q.box('smooth', .334, .012, .158, 0, y, 0, '#e8e2d4', { b: 0 });
-      q.cyl('smooth', .092, .098, .03, 0, .118, .085, '#e8e2d4', 32, [Math.PI / 2, 0, 0]); q.cyl('smooth', .076, .08, .1, 0, .118, .14, '#1e1e21', 32, [Math.PI / 2, 0, 0]); for (const z of [.12, .15, .18]) q.geo('smooth', new T.TorusGeometry(.079, .005, 8, 36), 0, .118, z, '#8f8a80'); q.geo('smooth', new T.TorusGeometry(.066, .009, 10, 36), 0, .118, .192, '#f4eee0'); q.geo('smooth', new T.SphereGeometry(.058, 24, 10, 0, 6.3, 0, 1.3).rotateX(Math.PI / 2).scale(1, 1, .45), 0, .118, .168, '#4a7a9c');
+      q.cyl('smooth', .092, .098, .03, 0, .118, .085, '#e8e2d4', 32, [Math.PI / 2, 0, 0]); q.cyl('smooth', .076, .08, .1, 0, .118, .14, '#1e1e21', 32, [Math.PI / 2, 0, 0]); for (const z of [.12, .15, .18]) q.geo('smooth', new T.TorusGeometry(.079, .005, 8, 36), 0, .118, z, '#8f8a80'); q.geo('smooth', new T.TorusGeometry(.066, .009, 10, 36), 0, .118, .192, '#f4eee0'); q.geo('smooth', new T.SphereGeometry(.058, 24, 10, 0, 6.3, 0, 1.3).rotateX(Math.PI / 2).scale(1, 1, .45), 0, .118, .186, '#4a7a9c');
       q.box('smooth', .1, .055, .012, 0, .226, .058, '#16202a', { b: 0 }); q.box('smooth', .05, .03, .012, -.115, .18, .08, '#16202a', { b: 0 }); q.box('smooth', .035, .024, .012, .12, .18, .08, '#c8a860', { b: 0 });
       q.cyl('smooth', .03, .03, .03, .115, .222, 0, '#f0eadc', 18); q.cyl('smooth', .012, .012, .02, .115, .25, 0, '#e4dfd2', 12); q.cyl('smooth', .034, .034, .022, -.115, .222, 0, '#cfc9bb', 18); q.cyl('smooth', .02, .02, .018, -.115, .244, 0, '#8f8a80', 14); q.ball('smooth', .008, .06, .19, .083, '#c2402f');
     });
@@ -192,10 +192,11 @@ export class Town {
     // 玄関先の猫（10倍で見える）
     k.in(-.52, .2, .66, -.12, q => { const c = '#c98442', w = '#f1e6d2', d = '#8a5226';
       q.ball('smooth', .1, 0, .1, -.02, c, [.92, 1.12, 1.02]); q.ball('smooth', .074, 0, .15, .035, w, [.82, 1.15, .72]); q.ball('smooth', .082, 0, .285, .035, c, [1.06, .92, .95]); q.ball('smooth', .036, 0, .262, .1, w, [1.25, .8, .8]); q.ball('smooth', .009, 0, .275, .131, '#b0605a', [1.2, .8, .8]);
-      for (const s of [-1, 1]) { q.geo('smooth', new T.ConeGeometry(.03, .06, 4).rotateY(Math.PI / 4), s * .05, .365, .03, c, [0, 0, -s * .22]); q.geo('smooth', new T.ConeGeometry(.017, .04, 4).rotateY(Math.PI / 4), s * .05, .361, .044, '#d99a86', [0, 0, -s * .22]); q.ball('smooth', .013, s * .034, .297, .106, '#2a3a22', [.9, 1.15, .6]); q.ball('smooth', .004, s * .034 + .004, .302, .114, '#ffffff'); q.cyl('smooth', .024, .026, .14, s * .036, 0, .075, w, 10); q.ball('smooth', .03, s * .036, .018, .088, w, [1, .7, 1.25]); q.ball('smooth', .058, s * .07, .055, -.01, c, [.8, 1, 1.15]); }
-      for (let i = 0; i < 3; i++) q.box('smooth', .012, .008, .05, (i - 1) * .022, .357 - Math.abs(i - 1) * .004, .045, d, { b: 0 }); q.tube('smooth', [[.02, .04, -.1], [.12, .03, -.08], [.155, .035, .02], [.12, .035, .1]], .021, c, 16, 8); q.ball('smooth', .023, .118, .035, .104, w); q.geo('smooth', new T.TorusGeometry(.058, .008, 6, 24).rotateX(1.45), 0, .222, .03, '#a8352a'); q.ball('brass', .013, 0, .208, .09, '#e0b24a'); });
+      for (const s of [-1, 1]) { q.geo('smooth', new T.ConeGeometry(.03, .06, 4).rotateY(Math.PI / 4), s * .05, .365, .03, c, [0, 0, -s * .22]); q.geo('smooth', new T.ConeGeometry(.017, .04, 4).rotateY(Math.PI / 4), s * .05, .361, .044, '#d99a86', [0, 0, -s * .22]); q.ball('smooth', .013, s * .034, .297, .106, '#2a3a22', [.9, 1.15, .6]); q.ball('smooth', .004, s * .034 + .004, .302, .114, '#ffffff'); q.cyl('smooth', .024, .026, .14, s * .036, 0, .075, w, 10); q.ball('smooth', .025, s * .036, .14, .075, w); q.ball('smooth', .03, s * .036, .018, .088, w, [1, .7, 1.25]); q.ball('smooth', .058, s * .07, .055, -.01, c, [.8, 1, 1.15]); }
+      for (let i = 0; i < 3; i++) q.box('smooth', .011, .009, .034, (i - 1) * .022, .35 - Math.abs(i - 1) * .004, .045, d, { b: 0 }); q.tube('smooth', [[.02, .04, -.1], [.12, .03, -.08], [.155, .035, .02], [.12, .035, .1]], .021, c, 16, 8); q.ball('smooth', .023, .118, .035, .104, w); q.geo('smooth', new T.TorusGeometry(.058, .008, 6, 24).rotateX(1.45), 0, .222, .03, '#a8352a'); q.ball('brass', .013, 0, .208, .09, '#e0b24a'); });
     for (const x of [-2.1, -1.25, 1.25, 2.1]) wins.push([x, .74, .56, .66, (x * 4 + 12) % 6 | 0]);
-    k.box('metal', .62, .5, .1, 1.02 - .02, .55, .02, '#8a9a9a'); 
+    k.box('metal', .25, .56, .1, 1.675, .82, .05, '#8a9a9a'); for (let i = 0; i < 4; i++) { k.box('smooth', .2, .012, .012, 1.675, .92 + i * .13, .1, '#2c3233', { b: 0 }); k.box('smooth', .06, .025, .012, 1.675, .87 + i * .13, .1, '#e8e0cc', { b: 0 }); } // 郵便受け
+    for (const s of [-1, 1]) { k.ball('brass', .026, s * .035, .74, .35, '#d1a856'); k.box('brass', .03, .13, .012, s * .035, .68, .33, '#b08a4a', { b: 0 }); } 
     // 屋上：水のタンク、手すり、アンテナ
     const top = .1 + H * 4 + .5; k.box('stone', 5.4, .16, 3.6, 0, top, -1.7, trim); for (const [x, z, w, d] of [[0, .02, 5.3, .12], [0, -3.42, 5.3, .12], [2.6, -1.7, .12, 3.4], [-2.6, -1.7, .12, 3.4]]) k.box('plaster', w, .3, d, x, top + .16, z, wall);
     for (const [x, z] of [[-1.9, -1.4], [-1.1, -1.4], [-1.9, -2.2], [-1.1, -2.2]]) k.cyl('metal', .03, .03, .55, x, top + .16, z, '#5b5a5a', 6); k.cyl('metal', .62, .62, .85, -1.5, top + .7, -1.8, '#93a5a5', 22); k.cyl('metal', .05, .66, .2, -1.5, top + 1.55, -1.8, '#93a5a5', 22);
@@ -236,7 +237,7 @@ export class Town {
     const p = PLACES.office, k = new Kit(), wall = '#5f7a76', st = '#b3a894';
     k.box('stone', 3.8, .9, 3.2, 0, .1, -1.6, '#8d857a'); k.box('brick', 3.6, 4.3, 3, 0, 1, -1.6, '#8e5a4a'); k.box('stone', 3.84, .18, 3.26, 0, .98, -1.6, st); k.box('stone', 3.9, .18, 3.3, 0, 3.02, -1.6, st);
     for (const s of [-1, 1]) for (let i = 0; i < 10; i++) k.box('stone', i % 2 ? .3 : .44, .4, .1, s * (1.82 - (i % 2 ? .15 : .22)), 1.14 + i * .42, -.09, st);
-    for (const x of [-1.02, 0, 1.02]) { k.window(.56, 1.2, x, 3.5, -.1, { lamp: x ? '#ffc684' : null, kind: x > 0 ? 1 : 4, frame: '#e2d8c4' }); k.cyl('stone', .36, .36, .1, x, 4.72, -.08, st, 20, [Math.PI / 2, 0, 0]); }
+    for (const x of [-1.02, 0, 1.02]) { k.window(.56, 1.2, x, 3.5, -.1, { lamp: x ? '#ffc684' : null, kind: x > 0 ? 1 : 4, frame: '#e2d8c4' }); k.geo('stone', new T.CylinderGeometry(.36, .36, .1, 20, 1, false, Math.PI / 2, Math.PI).rotateX(Math.PI / 2), x, 4.74, -.05, st); } // 窓の上の半円
     k.window(.6, 1.1, .99, 1.45, -.1, { lamp: '#ffb866', kind: 2, frame: '#e2d8c4' }); k.window(.6, 1.1, -.99, 1.45, -.1, { lamp: '#ffb866', kind: 0, frame: '#e2d8c4' });
     // 重なる面は少しずらす（同じ面にあると、動いた時にちらつく）
     k.box('stone', 1.24, 2.1, .24, 0, .1, .02, st); k.cyl('stone', .62, .62, .22, 0, 2.09, .02, st, 28, [Math.PI / 2, 0, 0]); k.box('wood', .86, 1.86, .1, 0, .22, .14, '#2e3f45'); k.cyl('wood', .43, .43, .08, 0, 1.94 + .1, .14, '#2e3f45', 24, [Math.PI / 2, 0, 0]);
@@ -364,6 +365,8 @@ export class Town {
   retype() { for (const s of this.signs) s.material.map.userData.redraw(); this.postTex.userData.redraw(); }
   // 灯りの強さ：0 昼 〜 1 夜
   lamps(v) { this.lampV = v; for (const o of this.live2 || []) o.userData.light?.(v); U.lit.value = .3 + v * 1.15; for (const s of this.lampSprites) s.material.color.copy(s.userData.tint).multiplyScalar(Math.min(1, v * .75 * s.userData.power)); this.beamMat.uniforms.p.value = .05 + v * .5; for (const s of this.signs) s.material.emissiveIntensity = v * s.userData.glow; this.pinMesh.material.emissiveIntensity = .06 + v * .32; }
+  // 灯台に寄るほど、灯りのにじみを弱める。大きなにじみの板が、柱の間で切れて見えるため
+  dim(k) { this.lensGlow.material.color.copy(this.lensGlow.userData.tint).multiplyScalar(Math.min(1, this.lampV * .75) * (1 - k * .85)); this.beamMat.uniforms.p.value = (.05 + this.lampV * .5) * (1 - k * .7); }
   view(cam, t, gap) { for (const o of this.live2 || []) o.userData.view?.(cam, t, gap); }
   rain(on, event) {
     const key = on ? 'on' + event : ''; if (key === this.wetKey) return; this.wetKey = key; if (this.kasa) { this.root.remove(this.kasa); this.kasa.traverse(o => o.geometry?.dispose()); this.kasa = null; }

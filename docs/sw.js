@@ -1,5 +1,5 @@
 // tools/sw.mjs が作る。手で直さない
-const VERSION = '57a48c30e5b9', MAPS = 'map-b99fa1ac4a45', FILES = {
+const VERSION = '67ba40093f32', MAPS = 'map-b99fa1ac4a45', FILES = {
  "css/font.css": "a0f8c84acb8791f39b1f69e342c7d46022ffa2ff9705e8c549233e990d0ff785",
  "css/style.css": "7876c34dbbc5bee8a90bce694f0a793c920e4bd2e771e0c0b6c2ce7997ac09bf",
  "font/antique-1.woff2": "d1d5609380ad2037926cb3cd3c860d06d621fc444288b1598a1e55df596ef17b",
@@ -37,13 +37,13 @@ const VERSION = '57a48c30e5b9', MAPS = 'map-b99fa1ac4a45', FILES = {
  "js/time.js": "543f768d3bb363753cd25a067d1a35239d5d7a06932ee3ad24d221479a44845e",
  "js/town/fest.js": "e80d696166b8698064f9b2c933c6d01c9bb2232f8e8edddccea1c2462c8cb4e8",
  "js/town/kit.js": "e1de17860f20370d3cc509b1dea7012b7fb0c95a33730752dee6823d1d06db29",
- "js/town/look.js": "6d3d24dca877ba4f1b43673b1fd4f64b8f65f5c109ba4c392eb0985054cae88b",
+ "js/town/look.js": "85f8da11e79a12f0202a2e87aeca43fa499c24b9e6e4b2c9e034773af96c6f1c",
  "js/town/mood.js": "8632a94563935bd9d80a718f4ff50d1671fe607b7ebfd13cba13e7dc81bba065",
  "js/town/rain.js": "229b90a415b454972ec69568c5a71b3287fedb4cec433a3650b18d6633837547",
  "js/town/snow.js": "af6711bedd95dbb1ad5c1582c7f184e39b31397180c75dd2614f84d95a5574c1",
  "js/town/tex.js": "12a8c0885c60d02612c29623d21d6662106312ef0971d2a7f352d4dfe006030d",
- "js/town/town.js": "b6c36b81c8b4175ceefe038c03783092c46b951fe19b16d8c02f2d70091f2317",
- "js/town/view.js": "500a91f26c7da16c10ab5a80028afbb03e614c1a674a34d134fcd1fd7abaf41e",
+ "js/town/town.js": "a71ab9e8c4b44e6e44c4ac0085494d4499f8ad945c632b126ec53b8dae143151",
+ "js/town/view.js": "1d34330fbf7597ecb8e26b0f7bd55b640c707bc43b267688772652c78c437bb0",
  "js/ui.js": "c614096f7a0f6032a07757ff9a6202c46283e4fd762908568a50793b1459f6fa",
  "js/update.js": "6a5876b8108866f0df6cc132ca09dbbc58391ab2b0fbbe3fc6e022076d8c3fe9",
  "js/vendor/three.core.min.js": "61ba0df005b05991361d040d8ff670e1aadfd0ce7aeebd1fdb0725957a8957de",

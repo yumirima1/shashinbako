@@ -1,5 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import { Look, PLACES } from './look.js';
+import { LAMPS } from './town.js';
 
 // ファインダー。どこを向いて、どこにピントを合わせるか。
 export const ORDER = ['spot', 'dice', 'care', 'share', 'contest', 'office'];
@@ -41,8 +42,9 @@ export class View {
     if (this.mag !== this.magTo) { const w = 5, l = Math.log(this.mag), x = l - Math.log(this.magTo); this.magV += (-w * w * x - 2 * w * this.magV) * dt; this.mag = Math.exp(l + this.magV * dt); if (Math.abs(x) < .002 && Math.abs(this.magV) < .01) { this.mag = this.magTo; this.magV = 0; } }
   }
   draw() {
-    const i = clamp(Math.round(this.at), 0, 5), r = this.frame(i), d = this.aim(), off = Math.abs(this.at - Math.round(this.at)), edge = clamp(1 - off * 2.5, 0, 1) * (1 - this.zoom) * clamp(1 - this.near, 0, 1);
-    this.look.cu.bleed.value = .9 * clamp(1 - this.near, 0, 1); // 寄った時は、奥のぼけを手前の細い物にかぶせない
+    const i = clamp(Math.round(this.at), 0, 5), r = this.frame(i), d = this.aim(), off = Math.abs(this.at - Math.round(this.at)), edge = clamp(1 - off * 2.5, 0, 1) * (1 - this.zoom) * clamp(1 - this.near * 2, 0, 1);
+    this.look.town.dim(this.at < .5 ? Math.min(1, this.near / L10) : 0);
+    const l = this.look.points[4]; if (l) l.position.set(...(this.at < .5 ? [-15.2, 6.9, -.8] : LAMPS[4].slice(0, 3))); // 灯台を見る間は、管理棟の灯りを見張り台に回す
     this.look.cu.box.value.set((r[0] + r[2]) / 2 / this.w, 1 - (r[1] + r[3]) / 2 / this.h, (r[2] - r[0]) / 2 / this.w, (r[3] - r[1]) / 2 / this.h);
     this.focus = this.focus === undefined ? d : clamp(this.focus + (d - this.focus) * .14, d * .88, d * 1.14); if (!this.moving) this.focus = d; this.look.render(this.t, this.focus + off * 1.5, { edge });
   }
