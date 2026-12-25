@@ -8,6 +8,7 @@ import * as recent from './recent.js';
 import { ics, google } from './calendar.js';
 import { exhibition } from './exhibition.js';
 import { nextSun, clock, jpDate, daysLeft, seasonBox, today } from './time.js';
+const NICK = 'LINEと同じ名前にしてね';
 
 // 建物の中。どの部屋も (部屋の要素, 行き先, 受け取った値) で組み立てる。
 // go(部屋, 画面, 値) で移動、changed() で街の絵に反映する。
@@ -365,7 +366,7 @@ function login(el, next, mode = 'join') {
   if (!CONFIG.preview && location.hash === '#junbi') T.setup = '準備';
   el.dataset.title = { join: '登録する', back: 'ログイン', renew: '合言葉の再設定', setup: '準備' }[mode];
   el.innerHTML = `<div class="narrow"><div class="tabs">${Object.entries(T).map(([k, n]) => `<button data-m="${k}" aria-pressed="${k === mode}">${n}</button>`).join('')}</div>${demo}<form>
-    ${{ join: field('club', '部の合言葉', clubField) + field('nick', 'ニックネーム', 'maxlength="12" autocomplete="username" required', '本名は使わないでください') + field('pass', '自分の合言葉', newPass, `${RULES.passMin}文字以上。機種変更で使うので、忘れないように`),
+    ${{ join: field('club', '部の合言葉', clubField) + field('nick', 'ニックネーム', 'maxlength="12" autocomplete="username" required', NICK) + field('pass', '自分の合言葉', newPass, `${RULES.passMin}文字以上。機種変更で使うので、忘れないように`),
     back: field('nick', 'ニックネーム', 'maxlength="12" autocomplete="username" required') + field('pass', '自分の合言葉', 'type="password" autocomplete="current-password" required', '忘れた時は、係に「再設定」を頼んでください'),
     renew: '<p>先に、係に「再設定」を頼んでください。</p>' + field('club', '部の合言葉', clubField) + field('nick', 'ニックネーム', 'maxlength="12" autocomplete="username" required') + field('pass', '新しい自分の合言葉', newPass, `${RULES.passMin}文字以上`),
     setup: '<p>写真箱を最初に開く時だけ使います。ここで登録した人が、最初の係になります。</p>' + field('key', '準備の鍵', 'type="password" autocomplete="off" required') + field('club', 'これから使う部の合言葉', newClub, `${RULES.passMin}文字以上`) + field('nick', 'ニックネーム', 'maxlength="12" autocomplete="username" required') + field('pass', '自分の合言葉', newPass, `${RULES.passMin}文字以上`) }[mode]}
@@ -413,7 +414,7 @@ async function contestForm(el, me, c) {
   if (c) el.querySelector('[data-rm]').onclick = () => run(null, async () => { if (await ask('この大会を消す？', c.name, [['y', '消す', 'main'], ['', 'やめる']])) { await store.delContest(c.id); await changed(); go('contest'); } });
 }
 async function myself(el, me) {
-  inner(el, '自分の登録', `<div class="narrow"><form id="f1">${field('nick', 'ニックネーム', `maxlength="12" required value="${esc(me.nick)}"`, '変えても、写真とのつながりは切れません。')}<button class="main">変える</button></form><form id="f2"><h4>自分の合言葉を変える</h4>${field('old', 'いまの合言葉', 'type="password" autocomplete="current-password" required')}${field('pass', '新しい合言葉', newPass, `${RULES.passMin}文字以上`)}<button class="main">変える</button></form><button class="sub" data-out>この端末からログアウトする</button><section><h4>写真箱をやめる</h4><p>卒業や退部の時に使います。留めた写真は消えます。共有した写真は、残すか消すかを選べます。</p><button class="sub" data-leave>やめる手続きへ</button></section></div>`);
+  inner(el, '自分の登録', `<div class="narrow"><form id="f1">${field('nick', 'ニックネーム', `maxlength="12" required value="${esc(me.nick)}"`, NICK)}<button class="main">変える</button></form><form id="f2"><h4>自分の合言葉を変える</h4>${field('old', 'いまの合言葉', 'type="password" autocomplete="current-password" required')}${field('pass', '新しい合言葉', newPass, `${RULES.passMin}文字以上`)}<button class="main">変える</button></form><button class="sub" data-out>この端末からログアウトする</button><section><h4>写真箱をやめる</h4><p>卒業や退部の時に使います。留めた写真は消えます。共有した写真は、残すか消すかを選べます。</p><button class="sub" data-leave>やめる手続きへ</button></section></div>`);
   el.querySelector('[data-leave]').onclick = () => run(null, async () => {
     const v = await ask('写真箱をやめる？', 'やめると、この登録では入れなくなります。戻る時は、係の人に頼んでください。', [['keep', '共有した写真は残してやめる'], ['delete', '共有した写真も消してやめる'], ['', 'やめない', 'main']]);
     if (v) { await store.leave(v); await changed(); go('office'); toast('ありがとうございました。'); }

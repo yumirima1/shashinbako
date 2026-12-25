@@ -1,5 +1,5 @@
 // tools/sw.mjs が作る。手で直さない
-const VERSION = '76bc189ac3d0', MAPS = 'map-b99fa1ac4a45', FILES = {
+const VERSION = '93352729a58c', MAPS = 'map-b99fa1ac4a45', FILES = {
  "css/font.css": "a6034a6be69a81b24b73bd5365f3c0c2d0a6af681688c3d6209d0cb61b43023d",
  "css/style.css": "b6410da7adbbe179d2de1bde6115b84baaeea9bc7174789985a745ed9e1855f5",
  "font/antique-1.woff2": "b5e8ae596611fb1da1b9be5171ce0188a61bc69d5309f6a356198372cf4c34f7",
@@ -23,13 +23,13 @@ const VERSION = '76bc189ac3d0', MAPS = 'map-b99fa1ac4a45', FILES = {
  "js/config.js": "6736a75408a1cc978e1430435f10eb3c6ca339db0c949ca3520e41ef7fba6a4c",
  "js/dice.js": "ce9a41bd6c2c3ac8386ee6f544d0e14d9ff974c9b6f6e7f65646c9f43b68459f",
  "js/exhibition.js": "86f76d9ccb47ada64de6146f6c9f8b480299fee8c0f9e23882af03dde70738cb",
- "js/guide.js": "56953b8d1233d69d1f9fba6c4cafa25ad1d90900cc89a7e6eec8ce82a299eb5b",
+ "js/guide.js": "724d9c1ad11a85cf72c983782c3dac61210a6afcd0cc758584aced93f14bb07d",
  "js/main.js": "19c563a621eb658561fe528ad9ae37a9f7fb6c81d0f3275c4ac5c1fdc3157260",
  "js/map.js": "6700136f78615ef81c0866c020aa51b29dc506904f50703be48ef672f786a8bc",
  "js/moment.js": "679a86d83fcb9473cc40465a8edcfc55a49c737c405f607be112e6b3822e3c5d",
  "js/photo.js": "2e98273356b7c785310d054ec28e37e7930caa7a569f2794dafdbd55a27c652d",
  "js/recent.js": "d2d398b3ab3f332d432b83cf742a8874158bd8c93e668a5d4fdcd6bbc841ef4f",
- "js/rooms.js": "ea5b642e75067a56e9850abc92dcf1c5e0ec7e6439e4adb481dea2dd20d268da",
+ "js/rooms.js": "13a607b7cd9a57ce352d5bf2cf4c7214f9de5e00eb09aa5ab984414a6e919ddf",
  "js/store-remote.js": "0417fc4a9baa3cf17e34bf794c4b05a64b6d2ba23dcfb0868bb03fc467b767ee",
  "js/store.js": "a6cc856737acc31084823a91d7a3868b7b94ebdaadff80634652e41192499355",
  "js/themes.js": "1a934c84ab1d5bafe758f175ff8369f0e03040e93a38237b5773dcb3b604beff",
