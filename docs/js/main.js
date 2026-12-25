@@ -83,7 +83,8 @@ ready.then(() => setTimeout(warmMap, 4000)); // 灯台を開く前に、地図�
 
 /* ---- ファインダー ---- */
 const reach = () => { const f = $('finder').getBoundingClientRect(), wide = innerHeight < 521; return wide ? [44, 30, innerWidth - f.right] : [f.top + 38, innerHeight - f.bottom + 44, 0]; }; // 写る範囲から、上の説明と下の倍率の分を引く
-function magnify(z, now) { if (!view) return; view.magTo = Math.max(.5, Math.min(3, z)); if (now || quick.matches) view.mag = view.magTo; const n = view.magTo < .75 ? .5 : view.magTo < 1.5 ? 1 : 2; all('#zoom button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.z === n)); wake(); }
+function magnify(z, now) { if (!view) return; view.magTo = Math.max(.5, Math.min(10, z)); if (now || quick.matches) { view.mag = view.magTo; view.magV = 0; } const n = [.5, 1, 2, 5, 10].findLast(v => view.magTo >= v * .72) || .5; all('#zoom button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.z === n)); caption(); wake(); }
+function caption() { const b = BUILDINGS[aim]; if (!b) return; const z = view ? view.magTo : 1; $('cap-name').textContent = b.name; $('cap-line').textContent = z >= 7.2 ? b.close[1] : z >= 3.6 ? b.close[0] : b.line; }
 $('zoom').onclick = e => { const b = e.target.closest('[data-z]'); if (b) magnify(+b.dataset.z); };
 function look(i, now) { // その物の方を向く
   if (!view) { spot0 = Math.max(0, Math.min(5, i)); cover(); mark(); return; }
@@ -92,7 +93,7 @@ function look(i, now) { // その物の方を向く
 function mark() {
   const i = view ? Math.round(view.to) : tiles ? -1 : spot0; if (i === aim) return; aim = i; const b = BUILDINGS[i]; if (!b) return;
   all('#modes button').forEach((x, n) => n === i ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current'));
-  $('modes').style.setProperty('--i', i); $('cap-name').textContent = b.name; $('cap-line').textContent = b.line; $('shutter').setAttribute('aria-label', `${b.name}を撮って、${b.role}を開く`);
+  $('modes').style.setProperty('--i', i); caption(); $('shutter').setAttribute('aria-label', `${b.name}を撮って、${b.role}を開く`);
   const s = $('modes').children[i]; $('modes').scrollTo({ left: s.offsetLeft - ($('modes').clientWidth - s.offsetWidth) / 2, behavior: quick.matches ? 'auto' : 'smooth' });
 }
 let busy = false;
@@ -104,11 +105,12 @@ async function shoot(i = view ? view.to : spot0) {
     const ask = tilt.askOnce(); // 許可を聞く窓は、指で押した直後でないと開けない
     if (i !== view.to) { look(i); for (let n = 0; n < 60 && Math.abs(view.at - i) > .04; n++) await wait(33); }
     await ask;
-    $('blades').classList.add('shut'); await wait(110); magnify(1, true);
-    view.zoom = view.zoomTo = 1; view.at = i; view.vel = 0; view.sway = [0, 0]; view.lift = BUILDINGS[i].id === 'dice' && innerHeight < 701 && innerHeight > 520 ? innerHeight * .19 : 0; // 低い画面では、サイコロを紙の上に出す
+    $('blades').classList.add('shut'); await wait(110); const isDice = BUILDINGS[i].id === 'dice'; if (isDice) magnify(1, true);
+    if (isDice || view.magTo === 1) view.zoom = view.zoomTo = 1; // 倍率を変えている時は、見えているままを撮る
+    view.at = i; view.vel = 0; view.sway = [0, 0]; view.lift = BUILDINGS[i].id === 'dice' && innerHeight < 701 && innerHeight > 520 ? innerHeight * .19 : 0; // 低い画面では、サイコロを紙の上に出す
     const id = BUILDINGS[i].id;
     if (id === 'dice') { document.body.classList.add('rolling'); view.draw(); await wait(60); $('blades').classList.remove('shut'); wake(); await roll(true); return; }
-    const pic = view.shot(1400); await enterSoon(id, pic);
+    const pic = view.shot(1400); if (view.magTo > 2) pic.style.objectPosition = '50% 33%'; await enterSoon(id, pic);
   } finally { busy = false; }
 }
 async function enterSoon(id, pic) { const p = enter(id, pic); await wait(50); $('blades').classList.remove('shut'); await p; }

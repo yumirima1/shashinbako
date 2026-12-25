@@ -20,13 +20,13 @@ export const RULES = { pins: 10, atOnce: 20, longSide: 1600, bytes: 300 * 1024, 
 export const KINDS = [['海', '#6fc0dc'], ['見晴らし', '#f0a868'], ['花と緑', '#93cc7e'], ['水辺', '#8fa8ea'], ['橋', '#d9c3a0'], ['神社とお寺', '#ec7f6a'], ['歴史', '#d8b84e'], ['街とアート', '#d99ac9'], ['', '#efe6d6']];
 export const TAGS = ['花', '風景', '空', '海', '街', '人', 'いきもの', '食べもの', '夜', '光', '季節', 'モノクロ'];
 
-// 街の並び。左から順に、撮る物と、開く機能
+// 街の並び。左から順に、撮る物と、開く機能。close は5倍と10倍で見える物
 export const BUILDINGS = [
-  { id: 'spot', name: '灯台', role: 'スポット', color: '#8fc0c8', line: '近くの写真スポットを探す' },
-  { id: 'dice', name: 'サイコロ', role: 'サイコロ', color: '#e9dcc0', line: '次に曲がる方向と、お題を決める' },
-  { id: 'care', name: '写真店', role: '整理', color: '#e09a78', line: 'お気に入りを10枚まで留めて、編集する' },
-  { id: 'share', name: 'アパート', role: '共有', color: '#edbd6c', line: 'みんなの写真を見る、週に1枚載せる' },
-  { id: 'contest', name: '掲示板', role: '大会', color: '#b9c08a', line: '大会の締切を見る、登録する' },
-  { id: 'office', name: '管理棟', role: '管理棟', color: '#9db8ac', line: '登録とログイン、この端末の設定' },
+  { id: 'spot', name: '灯台', role: 'スポット', color: '#8fc0c8', line: '近くの写真スポットを探す', close: ['海を照らす灯り', '海を撮る三脚'] },
+  { id: 'dice', name: 'サイコロ', role: 'サイコロ', color: '#e9dcc0', line: '次に曲がる方向と、お題を決める', close: ['ベンチのサイコロ', '矢印の面'] },
+  { id: 'care', name: '写真店', role: '整理', color: '#e09a78', line: 'お気に入りを10枚まで留めて、編集する', close: ['留めた写真とカメラ', '古いカメラ'] },
+  { id: 'share', name: 'アパート', role: '共有', color: '#edbd6c', line: 'みんなの写真を見る、週に1枚載せる', close: ['玄関', '玄関先の猫'] },
+  { id: 'contest', name: '掲示板', role: '大会', color: '#b9c08a', line: '大会の締切を見る、登録する', close: ['大会の貼り紙', 'いちばん近い締切'] },
+  { id: 'office', name: '管理棟', role: '管理棟', color: '#9db8ac', line: '登録とログイン、この端末の設定', close: ['鍵の看板', '鍵の札'] },
 ];
 export const RECENT = { id: 'recent', name: '最近撮ったもの', role: '最近撮ったもの', color: '#d8cdb8' };

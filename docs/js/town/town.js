@@ -91,6 +91,13 @@ export class Town {
     k.box('wood', .66, 1.25, .12, .12, .28, 1.06, '#4e6b68'); k.box('stone', .86, .1, .3, .12, 1.52, 1.04, '#8d867d'); k.box('stone', .9, .14, .5, .12, .1, 1.2, '#8d867d');
     for (const [y, a] of [[2.05, .35], [4.2, -.25]]) k.in(Math.sin(a) * (y > 3 ? .8 : .95), y, Math.cos(a) * (y > 3 ? .8 : .95), a, q => q.window(.26, .44, 0, 0, -.02, { lamp: '#ffc27a', kind: 5, bars: 0, frame: '#7f786e', sill: null }));
     k.box('wood', .1, 1.5, .1, 1.62, .2, 1.02, '#54402f'); k.box('wood', 1.34, .52, .07, 1.62, 1.28, 1.08, '#54402f');
+    // 見張り台に立てた、海を撮る三脚とカメラ（10倍で見える）
+    k.in(.9, 5.69, .28, .3, q => { const y = .16; // 手すりより上に出す高さ
+      for (let i = 0; i < 3; i++) { const a = i * 2.094 + .5; q.tube('smooth', [[0, .3 + y, 0], [Math.sin(a) * .12, 0, Math.cos(a) * .12]], .01, '#3a3a40', 2, 6); } q.cyl('smooth', .016, .016, .1, 0, .28 + y, 0, '#5a5a62', 8); q.box('smooth', .07, .016, .06, 0, .375 + y, 0, '#6a6a72', { b: 0 });
+      q.box('smooth', .2, .12, .075, 0, .39 + y, 0, '#3a3a40', { b: .012 }); q.box('smooth', .204, .03, .078, 0, .472 + y, 0, '#cfcabd', { b: .008 }); q.box('smooth', .07, .04, .06, 0, .5 + y, 0, '#cfcabd', { b: .01 }); q.cyl('smooth', .018, .018, .016, .072, .5 + y, 0, '#e0dbce', 14); q.cyl('smooth', .014, .014, .02, -.07, .5 + y, 0, '#a8a49a', 12);
+      q.cyl('smooth', .046, .046, .05, 0, .445 + y, .06, '#1b1b1e', 24, [Math.PI / 2, 0, 0]); q.geo('smooth', new T.TorusGeometry(.042, .006, 8, 24), 0, .445 + y, .088, '#d2ccbe'); q.geo('smooth', new T.SphereGeometry(.034, 18, 8, 0, 6.3, 0, 1.2).rotateX(Math.PI / 2).scale(1, 1, .5), 0, .445 + y, .072, '#3f6a84');
+      q.tube('smooth', [[-.1, .46 + y, 0], [-.15, .3 + y, .03], [-.09, .2 + y, .05], [.05, .22 + y, .06], [.13, .32 + y, .03], [.1, .46 + y, 0]], .006, '#a8623c', 20, 5);
+    });
     const g = this.put(k, p.x, 0, p.z);
     sign(g, signTex(512, 192, '#22424a', '#f2e8d2', [['灯台', 82, .5, .4], ['スポット', 38, .5, .78, 'sans']]), 1.24, .46, 1.62, 1.54, 1.12, { glow: .25 });
     this.lens = new T.Group(); this.lens.position.set(0, 6.36, 0); g.add(this.lens);
@@ -113,7 +120,14 @@ export class Town {
     k.box('brick', 4.7, 2.75, 1, 0, 2.5, -.5, br); k.box('wood', 2.5, .52, .5, -.76, .1, -.27, gr); for (let i = 0; i < 4; i++) k.box('wood', .5, .34, .03, -1.69 + i * .62, .19, -.01, '#335a50');
     // ショーウィンドウの中：奥の壁、棚、古いカメラ
     k.box('plaster', 2.5, 1.9, .06, -.76, .6, -.96, '#d9b98c'); k.box('wood', 2.5, .05, .8, -.76, .62, -.55, '#7a5638');
-    for (const [x, s, c] of [[-1.72, 1, '#2b2a2d'], [-1.2, .8, '#6b4a34'], [-.66, 1.1, '#2b2a2d'], [-.1, .85, '#47545a'], [.28, .7, '#2b2a2d']]) { k.box('smooth', .3 * s, .2 * s, .14 * s, x, .67, -.42, c); k.box('smooth', .12 * s, .06 * s, .1 * s, x, .67 + .2 * s, -.42, '#8f8a82'); k.cyl('brass', .07 * s, .08 * s, .14 * s, x, .67 + .03 * s, -.3, '#9a958c', 14, [Math.PI / 2, 0, 0]); }
+    for (const [x, s, c] of [[-1.72, 1, '#2b2a2d'], [-1.2, .8, '#6b4a34'], [-.66, 1.1, '#5a564f'], [-.1, .85, '#47545a'], [.28, .7, '#2b2a2d']]) { k.box('smooth', .3 * s, .2 * s, .14 * s, x, .67, -.42, c); k.box('smooth', .12 * s, .06 * s, .1 * s, x, .67 + .2 * s, -.42, '#8f8a82'); k.cyl('brass', .07 * s, .08 * s, .14 * s, x, .67 + .03 * s, -.3, '#9a958c', 14, [Math.PI / 2, 0, 0]); }
+    // まん中の1台は、10倍で寄っても見られるように細かく作る
+    k.in(-.66, .67, -.42, 0, q => {
+      q.box('smooth', .334, .115, .158, 0, .035, 0, '#b06a42', { b: 0 }); q.box('smooth', .338, .02, .16, 0, .152, 0, '#e8e2d4', { b: 0 }); for (const y of [.03, .22]) q.box('smooth', .334, .012, .158, 0, y, 0, '#e8e2d4', { b: 0 });
+      q.cyl('smooth', .092, .098, .03, 0, .118, .085, '#e8e2d4', 32, [Math.PI / 2, 0, 0]); q.cyl('smooth', .076, .08, .1, 0, .118, .14, '#1e1e21', 32, [Math.PI / 2, 0, 0]); for (const z of [.12, .15, .18]) q.geo('smooth', new T.TorusGeometry(.079, .005, 8, 36), 0, .118, z, '#8f8a80'); q.geo('smooth', new T.TorusGeometry(.066, .009, 10, 36), 0, .118, .192, '#f4eee0'); q.geo('smooth', new T.SphereGeometry(.058, 24, 10, 0, 6.3, 0, 1.3).rotateX(Math.PI / 2).scale(1, 1, .45), 0, .118, .168, '#4a7a9c');
+      q.box('smooth', .1, .055, .012, 0, .226, .058, '#16202a', { b: 0 }); q.box('smooth', .05, .03, .012, -.115, .18, .08, '#16202a', { b: 0 }); q.box('smooth', .035, .024, .012, .12, .18, .08, '#c8a860', { b: 0 });
+      q.cyl('smooth', .03, .03, .03, .115, .222, 0, '#f0eadc', 18); q.cyl('smooth', .012, .012, .02, .115, .25, 0, '#e4dfd2', 12); q.cyl('smooth', .034, .034, .022, -.115, .222, 0, '#cfc9bb', 18); q.cyl('smooth', .02, .02, .018, -.115, .244, 0, '#8f8a80', 14); q.ball('smooth', .008, .06, .19, .083, '#c2402f');
+    });
     for (const [y, sag] of [[1.88, .03], [1.42, .03]]) k.wire([-1.98, y, -.2], [.46, y, -.2], sag, .008, '#e8dcc2');
     k.box('smooth', .07, 1.9, .1, -2, .6, -.02, wd); k.box('smooth', .07, 1.9, .1, .48, .6, -.02, wd); k.box('smooth', 2.55, .08, .12, -.76, .6, -.02, wd);
     // 扉
@@ -175,6 +189,11 @@ export class Town {
     // 玄関
     k.box('stone', 1.5, 1.42, .3, 0, .1, .08, '#7d756b'); k.box('wood', 1.08, 1.24, .1, 0, .12, .22, '#5b3f30'); for (const s of [-1, 1]) k.window(.38, .8, s * .26, .4, .28, { lamp: '#ffca88', kind: 5, frame: '#3f2c22', bars: 0, sill: null });
     k.box('stone', 2, .12, .9, 0, 1.55, .36, trim); k.box('stone', 1.7, .1, .6, 0, .1, .5, '#a59d92');
+    // 玄関先の猫（10倍で見える）
+    k.in(-.52, .2, .66, -.12, q => { const c = '#c98442', w = '#f1e6d2', d = '#8a5226';
+      q.ball('smooth', .1, 0, .1, -.02, c, [.92, 1.12, 1.02]); q.ball('smooth', .074, 0, .15, .035, w, [.82, 1.15, .72]); q.ball('smooth', .082, 0, .285, .035, c, [1.06, .92, .95]); q.ball('smooth', .036, 0, .262, .1, w, [1.25, .8, .8]); q.ball('smooth', .009, 0, .275, .131, '#b0605a', [1.2, .8, .8]);
+      for (const s of [-1, 1]) { q.geo('smooth', new T.ConeGeometry(.03, .06, 4).rotateY(Math.PI / 4), s * .05, .365, .03, c, [0, 0, -s * .22]); q.geo('smooth', new T.ConeGeometry(.017, .04, 4).rotateY(Math.PI / 4), s * .05, .361, .044, '#d99a86', [0, 0, -s * .22]); q.ball('smooth', .013, s * .034, .297, .106, '#2a3a22', [.9, 1.15, .6]); q.ball('smooth', .004, s * .034 + .004, .302, .114, '#ffffff'); q.cyl('smooth', .024, .026, .14, s * .036, 0, .075, w, 10); q.ball('smooth', .03, s * .036, .018, .088, w, [1, .7, 1.25]); q.ball('smooth', .058, s * .07, .055, -.01, c, [.8, 1, 1.15]); }
+      for (let i = 0; i < 3; i++) q.box('smooth', .012, .008, .05, (i - 1) * .022, .357 - Math.abs(i - 1) * .004, .045, d, { b: 0 }); q.tube('smooth', [[.02, .04, -.1], [.12, .03, -.08], [.155, .035, .02], [.12, .035, .1]], .021, c, 16, 8); q.ball('smooth', .023, .118, .035, .104, w); q.geo('smooth', new T.TorusGeometry(.058, .008, 6, 24).rotateX(1.45), 0, .222, .03, '#a8352a'); q.ball('brass', .013, 0, .208, .09, '#e0b24a'); });
     for (const x of [-2.1, -1.25, 1.25, 2.1]) wins.push([x, .74, .56, .66, (x * 4 + 12) % 6 | 0]);
     k.box('metal', .62, .5, .1, 1.02 - .02, .55, .02, '#8a9a9a'); 
     // 屋上：水のタンク、手すり、アンテナ
@@ -200,12 +219,12 @@ export class Town {
     for (const s of [-1, 1]) { k.tube('metal', [[s * .75, 2.5, .1], [s * .75, 2.9, .4], [s * .75, 2.88, .74], [s * .75, 2.76, .8]], .02, '#26272c', 14, 5); k.cyl('metal', .03, .15, .13, s * .75, 2.64, .8, '#26272c', 14); k.ball('bulb', .055, s * .75, 2.63, .8, '#ffe2b0'); this.glow(p.x + s * .75, 2.62, p.z + .82, 1.1, '#ffecb4', undefined, .7); }
     const g = this.put(k, p.x, 0, p.z);
     sign(g, signTex(1024, 144, '#33281f', '#f0dfb6', [['掲示板', 92, .36, .54], ['大会', 58, .78, .56, 'sans']], { rust: .2 }), 2.66, .37, 0, 2.44, .105, { glow: .25 });
-    this.postTex = canvasTex(1024, 548, x => {
+    this.postTex = canvasTex(1536, 822, x => { x.save(); x.scale(1.5, 1.5);
       const C = [['#e9dfc8', '#a63d2c'], ['#26444a', '#efe2c0'], ['#d9a441', '#2b2420']];
       [0, 1, 2].forEach(i => { const d = this.live.days[i], [bg, fg] = C[i]; x.save(); x.translate(190 + i * 322, 280 + (i % 2) * 12); x.rotate([-.02, .015, -.012][i]); x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 14; x.shadowOffsetY = 7; x.fillStyle = bg; x.fillRect(-136, -210, 272, 420); x.shadowColor = 'transparent';
         x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 3; x.strokeStyle = fg; x.strokeRect(-122, -196, 244, 392);
         if (d === undefined) { x.font = `44px ${SERIF}`; x.fillText('募集中', 0, 0); } else { x.font = `40px ${SERIF}`; x.fillText(d ? '締切まで' : '締切は', 0, -140); x.font = `${d > 99 ? 110 : 150}px ${SERIF}`; x.fillText(d || '今日', 0, 0, 220); if (d) { x.font = `52px ${SERIF}`; x.fillText('日', 0, 128); } }
-        x.fillStyle = '#a8302a'; x.beginPath(); x.arc(0, -196, 11, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.6)'; x.beginPath(); x.arc(-3, -200, 3, 0, 7); x.fill(); x.restore(); });
+        x.fillStyle = '#a8302a'; x.beginPath(); x.arc(0, -196, 11, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.6)'; x.beginPath(); x.arc(-3, -200, 3, 0, 7); x.fill(); x.restore(); }); x.restore();
     });
     const m = new T.Mesh(new T.PlaneGeometry(2.66, 1.42), new T.MeshStandardMaterial({ map: this.postTex, alphaTest: .4, roughness: .85 })); m.position.set(0, 1.51, .062); m.receiveShadow = true; g.add(m);
     // 後ろの家と石の塀
@@ -233,7 +252,9 @@ export class Town {
     k.box('metal', .06, .06, 1.15, -1.62, 4.62, .5, '#26272c'); k.tube('metal', [[-1.62, 4.1, 0], [-1.62, 4.2, .4], [-1.62, 4.62, .74]], .025, '#26272c', 12, 5);
     const g = this.put(k, p.x, 0, 0), q = new Kit();
     q.geo('brass', new T.TorusGeometry(.24, .055, 10, 28), 0, -.42, 0, '#d9ab55'); q.cyl('brass', .055, .055, .95, 0, -1.6, 0, '#d9ab55', 12); q.cyl('brass', .09, .09, .07, 0, -.74, 0, '#d9ab55', 14); q.box('brass', .26, .1, .07, .14, -1.55, 0, '#d9ab55'); q.box('brass', .2, .1, .07, .12, -1.34, 0, '#d9ab55'); q.cyl('metal', .012, .012, .2, 0, -.2, 0, '#26272c', 5);
-    this.keySign = this.put(q, 0, 0, 0); this.keySign.position.set(p.x - 1.62, 4.62, 1); this.keySign.rotation.y = .5; this.keySign.children.forEach(m => { m.castShadow = false; m.matrixAutoUpdate = true; });
+    q.cyl('smooth', .005, .005, .2, -.12, -.86, .06, '#d8c8a4', 5, [0, 0, -.35]);
+    this.keySign = this.put(q, 0, 0, 0); sign(this.keySign, signTex(192, 288, '#eadfc6', '#8a2f22', [['写真箱', 62, .5, .3]], { vertical: true, rust: .1 }), .17, .255, -.16, -.98, .075, { glow: .12 }); // 札は10倍で読める
+    this.keySign.position.set(p.x - 1.62, 4.62, 1); this.keySign.rotation.y = .5; this.keySign.children.forEach(m => { m.castShadow = false; m.matrixAutoUpdate = true; });
     sign(g, signTex(1024, 232, '#2a2c33', '#ecd9a8', [['管理棟', 132, .5, .54]], { rust: .3 }), 1.62, .36, 0, 2.75, .155, { glow: .3 });
     this.hands = [[.2, .035], [.3, .022]].map(([l, w]) => { const m = new T.Mesh(new T.BoxGeometry(w, l, .012).translate(0, l / 2 - .03, 0), new T.MeshStandardMaterial({ color: '#23222a', roughness: .5 })); m.position.set(p.x, 6.15, .03); this.root.add(m); return m; });
     this.glow(p.x, 3.12, .62, 1.1, '#ffe0a0', undefined, .8);

@@ -26,6 +26,7 @@ function patch(m, extra = {}) {
       ${extra.color || ''}
       diffuseColor.rgb *= mix(1., .58, uWet * (.35 + .65 * upF));
       float sn = uSnow * smoothstep(.25, .5, upF + (n2(vW.xz * 5.) - .5) * .5) * ${extra.nosnow ? '0.' : '1.'};
+      if (all(lessThan(abs(vW - vec3(-5.26, 1.55, -.55)), vec3(1.3, .97, .52))) || all(lessThan(abs(vW - vec3(1.5, .86, .4)), vec3(.98, .7, .44)))) sn = 0.; // 写真店の窓の中と、アパートの玄関のひさしの下には積もらない
       ${extra.snow || ''}
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .97) * (.93 + .07 * n2(vW.xz * 1.7)), sn);`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef USE_NORMALMAP_TANGENTSPACE\nnormal = normalize(mix(normal, nonPerturbedNormal, sn * .8));\n#endif')
