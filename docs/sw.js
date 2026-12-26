@@ -1,7 +1,7 @@
 // tools/sw.mjs が作る。手で直さない
-const VERSION = 'b23e9f293b0c', MAPS = 'map-b99fa1ac4a45', FILES = {
+const VERSION = '785e111b6a5a', MAPS = 'map-b99fa1ac4a45', FILES = {
  "css/font.css": "7cb3a41738fb708a073facd32a85902cc3d8133e37c2f60b542c0c1c0c12bb72",
- "css/style.css": "7876c34dbbc5bee8a90bce694f0a793c920e4bd2e771e0c0b6c2ce7997ac09bf",
+ "css/style.css": "9610498c378639cfe9b9929bc76cf6eea02c538e030ccd960494dfe0977f050e",
  "font/antique-1.woff2": "d1d5609380ad2037926cb3cd3c860d06d621fc444288b1598a1e55df596ef17b",
  "font/antique-2.woff2": "1900290e77fd411729a7a4ce8ebcb7812ead323eef76fa7b353ae47570f73d66",
  "font/kaku-500-1.woff2": "d35990318a208878e930d1e8c963765a268dfbb421736530d90abac06ff568e6",
